@@ -67,6 +67,11 @@ Haz `git push`: GitHub compila la imagen nueva. En el servidor: `./scripts/deplo
 Hetzner cobra por horas: crea un servidor temporal, haz todo y bórralo (centavos).
 1. `preflight.sh` sin errores · 2. levantar · 3. entrar como admin y **activar 2FA** · 4. crear lavada y producto con foto y video · 5. agendar desde un **celular real** subiendo evidencias (un video grande) · 6. pagar con credenciales de prueba (tarjeta, PSE) y ver el webhook · 7. confirmar la cita, asignar empleado, ver que llegue el correo (y el de recuperar contraseña y el de verificación) · 8. hacer un pedido con el carrito · 9. revisar **Reportes**: que el dinero coincida; descargar Excel y PDF · 10. `backup.sh`, **restaurar** en otro servidor · 11. reiniciar el servidor y comprobar que todo vuelve solo.
 
+## Dónde está la base de datos y cómo mirarla
+- **En el servidor:** el archivo `app.db` vive en el volumen Docker `appdata` (dentro del contenedor: `/data/app.db`). Se crea sola la primera vez que arranca la app; no instalas ni configuras ningún motor de base de datos.
+- **En tu computador (desarrollo):** `npm run db:migrate && npm run db:seed` crea `apps/web/dev.db`. Para verla con interfaz: `npm run db:studio` (Drizzle Studio) o el programa gratuito *DB Browser for SQLite*.
+- **No edites la base de producción a mano.** Los cambios de estructura se hacen con migraciones (ver «Cambios en la base de datos»). Para consultar en el servidor sin riesgo, usa una copia: `./scripts/backup.sh` y abre el `.db` de `backups/` en tu computador.
+
 ## Cambios en la base de datos (para desarrollo)
 Edita `apps/web/src/db/schema.ts` → `npm run db:generate` crea un archivo en `apps/web/drizzle/` (súbelo a git) → al desplegar se aplica solo.
 
