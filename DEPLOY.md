@@ -64,6 +64,7 @@ Haz `git push`: GitHub compila la imagen nueva. En el servidor: `./scripts/deplo
 **Volver atrás:** en `.env` pon `APP_IMAGE=ghcr.io/TU_USUARIO/dip-house:sha-XXXXXXX` (una versión anterior, visible en GitHub → Packages) y `docker compose up -d`.
 
 ## Ensayo antes de entregar (recomendado)
+**Guía paso a paso: [docs/ENSAYO.md](docs/ENSAYO.md)** y prueba automática `node scripts/smoke-test.mjs https://TU_DOMINIO --write`.
 Hetzner cobra por horas: crea un servidor temporal, haz todo y bórralo (centavos).
 1. `preflight.sh` sin errores · 2. levantar · 3. entrar como admin y **activar 2FA** · 4. crear lavada y producto con foto y video · 5. agendar desde un **celular real** subiendo evidencias (un video grande) · 6. pagar con credenciales de prueba (tarjeta, PSE) y ver el webhook · 7. confirmar la cita, asignar empleado, ver que llegue el correo (y el de recuperar contraseña y el de verificación) · 8. hacer un pedido con el carrito · 9. revisar **Reportes**: que el dinero coincida; descargar Excel y PDF · 10. `backup.sh`, **restaurar** en otro servidor · 11. reiniciar el servidor y comprobar que todo vuelve solo.
 
