@@ -9,9 +9,9 @@ import { EVIDENCE_DIR } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
 /** Privado: admin (todas), empleado (solo citas que tiene asignadas) o el cliente dueño de la cita. */
-export const GET = (req: Request, { params }: { params: { id: string } }) => handle(async () => {
+export const GET = (req: Request, { params }: { params: Promise<{ id: string }> }) => handle(async () => {
   const a = await requireRole(req, ['admin', 'employee', 'customer']);
-  const [e] = await db.select().from(evidence).where(eq(evidence.id, params.id));
+  const [e] = await db.select().from(evidence).where(eq(evidence.id, (await params).id));
   if (!e) return fail('No encontrado', 404);
   if (a.user.role !== 'admin') {
     const [ap] = e.appointmentId ? await db.select().from(appointments).where(eq(appointments.id, e.appointmentId)) : [];

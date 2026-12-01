@@ -1,7 +1,15 @@
 {$DOMAIN} {
 	encode zstd gzip
-	request_body {
-		max_size 200MB      # tope de subida de fotos y videos
+
+	# Fotos y videos: hasta 200 MB. Todo lo demás (JSON): 1 MB.
+	@uploads path /api/v1/evidence /api/v1/uploads
+	request_body @uploads {
+		max_size 200MB
 	}
+	@json not path /api/v1/evidence /api/v1/uploads
+	request_body @json {
+		max_size 1MB
+	}
+
 	reverse_proxy app:3000
 }

@@ -7,16 +7,17 @@ import { requireRole } from '@/lib/auth/guard';
 import { listProducts, replaceMedia } from '@/lib/catalog';
 import { fail, handle, ok } from '@/lib/http';
 
-type Ctx = { params: { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 export const dynamic = 'force-dynamic';
 export const GET = (_: Request, { params }: Ctx) => handle(async () => {
-  const p = (await listProducts()).find(x => x.id === params.id);
+  const { id } = await params;
+  const p = (await listProducts()).find(x => x.id === id);
   return p ? ok(p) : fail('No encontrado', 404);
 });
 export const PUT = (req: Request, { params }: Ctx) => handle(async () => {
   await requireRole(req, ['admin']);
   const { media, ...data } = ProductInput.parse(await req.json());
-  const [p] = await db.update(products).set(data).where(eq(products.id, params.id)).returning();
+  const [p] = await db.update(products).set(data).where(eq(products.id, (await params).id)).returning();
   if (!p) return fail('No encontrado', 404);
   await replaceMedia('product', p.id, media);
   return ok({ ...p, media });
@@ -25,11 +26,11 @@ export const PUT = (req: Request, { params }: Ctx) => handle(async () => {
 export const PATCH = (req: Request, { params }: Ctx) => handle(async () => {
   await requireRole(req, ['admin']);
   const { active } = z.object({ active: z.boolean() }).parse(await req.json());
-  await db.update(products).set({ active }).where(eq(products.id, params.id));
+  await db.update(products).set({ active }).where(eq(products.id, (await params).id));
   return ok({ active });
 });
 export const DELETE = (req: Request, { params }: Ctx) => handle(async () => {
   await requireRole(req, ['admin']);
-  await db.update(products).set({ active: false }).where(eq(products.id, params.id));
+  await db.update(products).set({ active: false }).where(eq(products.id, (await params).id));
   return ok({ deleted: true });
 });

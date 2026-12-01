@@ -3,7 +3,7 @@
 Monorepo con la web, la API REST y el código compartido, pensado para sumar la **app móvil** (Expo / React Native) sin reescribir la lógica.
 
 ```
-apps/web         Next.js 14 (web + API REST en /api/v1), tema oscuro, animaciones de carga
+apps/web         Next.js 16 (web + API REST en /api/v1), tema oscuro, animaciones de carga
 apps/mobile      (pendiente) Expo + React Native, consumirá /api/v1
 packages/shared  Esquemas Zod, tipos y utilidades compartidos por web y móvil
 ```

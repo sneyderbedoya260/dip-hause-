@@ -7,16 +7,17 @@ import { requireRole } from '@/lib/auth/guard';
 import { listWashes, replaceExtras, replaceMedia } from '@/lib/catalog';
 import { fail, handle, ok } from '@/lib/http';
 
-type Ctx = { params: { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 export const dynamic = 'force-dynamic';
 export const GET = (_: Request, { params }: Ctx) => handle(async () => {
-  const w = (await listWashes()).find(x => x.id === params.id);
+  const { id } = await params;
+  const w = (await listWashes()).find(x => x.id === id);
   return w ? ok(w) : fail('No encontrada', 404);
 });
 export const PUT = (req: Request, { params }: Ctx) => handle(async () => {
   await requireRole(req, ['admin']);
   const { media, extras, ...data } = WashInput.parse(await req.json());
-  const [w] = await db.update(washes).set(data).where(eq(washes.id, params.id)).returning();
+  const [w] = await db.update(washes).set(data).where(eq(washes.id, (await params).id)).returning();
   if (!w) return fail('No encontrada', 404);
   await replaceMedia('wash', w.id, media);
   await replaceExtras(w.id, extras);
@@ -26,11 +27,11 @@ export const PUT = (req: Request, { params }: Ctx) => handle(async () => {
 export const PATCH = (req: Request, { params }: Ctx) => handle(async () => {
   await requireRole(req, ['admin']);
   const { active } = z.object({ active: z.boolean() }).parse(await req.json());
-  await db.update(washes).set({ active }).where(eq(washes.id, params.id));
+  await db.update(washes).set({ active }).where(eq(washes.id, (await params).id));
   return ok({ active });
 });
 export const DELETE = (req: Request, { params }: Ctx) => handle(async () => {
   await requireRole(req, ['admin']);
-  await db.update(washes).set({ active: false }).where(eq(washes.id, params.id)); // baja lógica: conserva el historial de citas
+  await db.update(washes).set({ active: false }).where(eq(washes.id, (await params).id)); // baja lógica: conserva el historial de citas
   return ok({ deleted: true });
 });

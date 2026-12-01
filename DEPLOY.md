@@ -35,7 +35,7 @@ GitHub (repositorio **privado**), Hetzner Cloud, dominio, SMTP (Brevo/SES/Resend
 ```bash
 cp .env.production.example .env && nano .env
 ```
-- `DATA_KEY`: `openssl rand -base64 48`. **Guárdala aparte**: sin ella no se pueden leer los secretos de 2FA.
+- `DATA_KEY` y la clave del admin: ejecuta `./scripts/gen-secrets.sh` y copia los valores. `DATA_KEY` **Guárdala aparte**: sin ella no se pueden leer los secretos de 2FA.
 - `ADMIN_EMAIL` / `ADMIN_PASSWORD` (12+ caracteres): crean el primer administrador solo la primera vez.
 - Datos del negocio (`BUSINESS_*`) para la política de privacidad; SMTP; `APP_IMAGE`.
 - Ejecuta `./scripts/preflight.sh`: revisa memoria, disco, DNS, correo y configuración. Corrige todo lo que marque ✘.
@@ -85,3 +85,6 @@ Edita `apps/web/src/db/schema.ts` → `npm run db:generate` crea un archivo en `
 - **Textos legales:** completa `BUSINESS_*` y haz que un abogado revise la política de privacidad y los términos (Ley 1581 de 2012); son una plantilla.
 - Confirma tu tarifa de Mercado Pago y las condiciones de uso comercial de cada proveedor.
 - Entrega al cliente: acceso de administrador, la `DATA_KEY` guardada con seguridad, los códigos de respaldo del 2FA y esta guía.
+
+## Seguridad de dependencias
+Al cierre (nov. 2026) `npm audit --omit=dev` reporta **0 vulnerabilidades** (Next.js 16, React 19, zod 4, drizzle-orm 0.45). Repite la auditoría y actualiza antes de cada entrega importante: `npm audit --omit=dev`.

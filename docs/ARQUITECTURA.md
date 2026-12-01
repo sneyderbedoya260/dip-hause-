@@ -28,7 +28,7 @@ Servicios externos: **Mercado Pago** (pagos), un **SMTP** (correo: recuperar con
 *TypeScript* es JavaScript con tipos: el editor y el compilador detectan errores antes de ejecutar. *React* es la librería que arma las pantallas. No hay Python ni PHP en el proyecto.
 
 ## Tecnologías principales
-Next.js 14 · React 18 · Node.js 22 · **Drizzle ORM** + SQLite (libsql) · **Zod** (validación de datos) · Mercado Pago SDK · nodemailer (correo) · **exceljs** (Excel) · **pdfkit** (PDF con gráficos) · qrcode (QR de 2FA) · busboy (subidas a disco sin gastar memoria).
+Next.js 16 · React 19 · Node.js 22 · **Drizzle ORM** + SQLite (libsql) · **Zod** (validación de datos) · Mercado Pago SDK · nodemailer (correo) · **exceljs** (Excel) · **pdfkit** (PDF con gráficos) · qrcode (QR de 2FA) · busboy (subidas a disco sin gastar memoria).
 
 ## Estructura de carpetas
 ```

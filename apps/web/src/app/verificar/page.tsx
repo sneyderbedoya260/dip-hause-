@@ -1,2 +1,2 @@
 import VerifyEmail from '@/components/VerifyEmail';
-export default function Page({ searchParams }: { searchParams: { token?: string } }) { return <VerifyEmail token={searchParams.token} />; }
+export default async function Page({ searchParams }: { searchParams: Promise<{ token?: string }> }) { return <VerifyEmail token={(await searchParams).token} />; }

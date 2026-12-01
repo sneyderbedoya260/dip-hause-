@@ -39,6 +39,6 @@ export async function requireRole(req: Request, roles: Role[], opts: { allowNoMf
 }
 /** Para páginas del servidor (redirigir si no hay sesión). */
 export async function serverUser(aud: Audience) {
-  const t = cookies().get(cookieName(aud))?.value;
+  const t = (await cookies()).get(cookieName(aud))?.value;
   return t ? (await resolveSession(t, aud))?.user ?? null : null;
 }
