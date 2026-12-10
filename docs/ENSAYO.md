@@ -48,11 +48,12 @@ Marca cada una:
 
 ## F. Copia de seguridad y restauración — 15 min (la parte que más se olvida)
 ```bash
-./scripts/backup.sh                                  # crea backups/app-FECHA.db y backups/uploads-FECHA.tar.gz
+./scripts/backup.sh                                  # crea backups/db-FECHA.dump y backups/uploads-FECHA.tar.gz
+docker compose stop app
+docker compose exec -T db pg_restore -U dip -d diphouse --clean --if-exists < backups/db-FECHA.dump
 docker volume ls | grep appdata                      # anota el nombre, p. ej. dip-house_appdata
-docker compose down
 docker run --rm -v dip-house_appdata:/data -v "$PWD/backups":/b alpine sh -c \
-  "rm -f /data/app.db-wal /data/app.db-shm && cp /b/app-FECHA.db /data/app.db && tar -xzf /b/uploads-FECHA.tar.gz -C /data && chown -R 1001:1001 /data"
+  "tar -xzf /b/uploads-FECHA.tar.gz -C /data && chown -R 1001:1001 /data"
 docker compose up -d
 ```
 Comprueba que lavadas, citas y fotos siguen ahí. (Reemplaza `FECHA` por la del archivo.)

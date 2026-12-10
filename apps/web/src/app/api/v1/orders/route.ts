@@ -11,7 +11,7 @@ const code = () => 'PD-' + Math.random().toString(36).slice(2, 7).toUpperCase();
 
 /** Público: crea un pedido de productos. El total se calcula aquí con los precios vigentes (nunca se confía en el navegador). */
 export const POST = (req: Request) => handle(async () => {
-  if (!allow(`order:${clientIp(req)}`, 20, 3600e3)) return fail('Demasiados pedidos desde esta red. Intenta más tarde.', 429);
+  if (!await allow(`order:${clientIp(req)}`, 20, 3600e3)) return fail('Demasiados pedidos desde esta red. Intenta más tarde.', 429);
   const input = OrderInput.parse(await req.json());
   const qty = new Map<string, number>();
   for (const i of input.items) qty.set(i.productId, (qty.get(i.productId) ?? 0) + i.qty);

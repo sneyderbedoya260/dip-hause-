@@ -1,0 +1,61 @@
+# Render Blueprint: crea el servicio web. La base de datos es Neon (compartida con Vercel), no una base de Render.
+# Render → New → Blueprint → elige este repositorio. Los valores marcados sync:false te los pide en pantalla.
+# Guía completa: DEPLOY.md («Render»).
+services:
+  - type: web
+    name: dip-house
+    runtime: docker             # usa el Dockerfile del repositorio (la misma imagen que en el servidor propio)
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: virginia            # junto a Neon (AWS us-east-1) y a Vercel (iad1)
+    plan: standard              # 2 GB RAM · 1 CPU, siempre encendido (los planes «free» se duermen)
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Neon: usa la conexión DIRECTA (sin «-pooler»): Render es un servidor siempre encendido.
+      # Las migraciones corren solas al arrancar (con candado: no chocan con Vercel).
+      - { key: DATABASE_URL, sync: false }
+      # DEBE ser idéntica en Render y en Vercel (cifra los secretos de 2FA y firma las subidas). NO la cambies después.
+      - { key: DATA_KEY, sync: false }
+      - key: CRON_SECRET        # para llamar /api/cron desde fuera (opcional en Render: el programador corre dentro)
+        generateValue: true
+      - { key: PORT, value: "3000" }
+      - { key: HOSTNAME, value: 0.0.0.0 }
+      - { key: NODE_OPTIONS, value: --max-old-space-size=1024 }  # plan standard: 2 GB de RAM
+      - { key: EXPORT_CONCURRENCY, value: "3" }                   # descargas de Excel/PDF simultáneas
+      - { key: BUSINESS_TZ, value: America/Bogota }
+      - { key: REQUIRE_2FA, value: "true" }
+      - { key: NOTIFY_ENABLED, value: "true" }
+      # APP_URL: la dirección por la que se entra a ESTE despliegue (la de Render o su dominio propio).
+      # Si se deja vacía se usa la URL de Render. Debe coincidir con el URI de redirección de Google.
+      - { key: APP_URL, sync: false }
+      - { key: ADMIN_EMAIL, sync: false }
+      - { key: ADMIN_PASSWORD, sync: false }      # mínimo 12 caracteres; solo crea el primer administrador
+      - { key: ADMIN_NAME, value: Administrador }
+      # Datos del negocio (política de privacidad y términos): los mismos que en Vercel
+      - { key: BUSINESS_LEGAL_NAME, sync: false }
+      - { key: BUSINESS_NIT, sync: false }
+      - { key: BUSINESS_EMAIL, sync: false }
+      - { key: BUSINESS_PHONE, sync: false }
+      - { key: BUSINESS_ADDRESS, sync: false }
+      # Inicio de sesión con Google (Google Cloud Console → Credenciales → ID de cliente OAuth «Aplicación web»)
+      - { key: GOOGLE_CLIENT_ID, sync: false }
+      - { key: GOOGLE_CLIENT_SECRET, sync: false }
+      # Fotos y videos: los MISMOS buckets de R2 que usa Vercel (el disco de Render se borra en cada despliegue)
+      - { key: STORAGE_DRIVER, value: s3 }
+      - { key: S3_ENDPOINT, sync: false }         # https://<ID_DE_CUENTA>.r2.cloudflarestorage.com
+      - { key: S3_REGION, value: auto }
+      - { key: S3_ACCESS_KEY_ID, sync: false }
+      - { key: S3_SECRET_ACCESS_KEY, sync: false }
+      - { key: S3_PUBLIC_BUCKET, sync: false }    # catálogo (público)
+      - { key: S3_PUBLIC_URL, sync: false }       # https://pub-xxxx.r2.dev o tu dominio del bucket
+      - { key: S3_PRIVATE_BUCKET, sync: false }   # evidencias (privado)
+      # Correo (recuperar contraseña, verificación, recordatorios)
+      - { key: SMTP_HOST, sync: false }
+      - { key: SMTP_PORT, value: "587" }
+      - { key: SMTP_USER, sync: false }
+      - { key: SMTP_PASS, sync: false }
+      - { key: MAIL_FROM, sync: false }
+      # Mercado Pago (opcional)
+      - { key: MP_ACCESS_TOKEN, sync: false }
+      - { key: MP_WEBHOOK_SECRET, sync: false }

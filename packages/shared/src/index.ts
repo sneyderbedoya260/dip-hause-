@@ -79,3 +79,35 @@ export const MfaInput = z.object({ mfaToken: z.string().min(20).max(200), code: 
 export const TotpCode = z.object({ code: z.string().trim().min(6).max(20) });
 export const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const ReportQuery = z.object({ from: DateStr, to: DateStr, format: z.enum(['xlsx', 'pdf']).optional() }).refine(d => d.from <= d.to, { message: 'La fecha inicial debe ser anterior o igual a la final' });
+
+/* ---------- archivos (fotos y videos de CUALQUIER formato) ---------- */
+/** Tipo MIME por extensión: el navegador no siempre lo informa (HEIC, MKV, MTS…). */
+export const MIME_BY_EXT: Record<string, string> = {
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.jpe': 'image/jpeg', '.jfif': 'image/jpeg', '.pjpeg': 'image/jpeg', '.png': 'image/png', '.apng': 'image/apng',
+  '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.heic': 'image/heic', '.heics': 'image/heic-sequence', '.heif': 'image/heif',
+  '.hif': 'image/heif', '.bmp': 'image/bmp', '.dib': 'image/bmp', '.tif': 'image/tiff', '.tiff': 'image/tiff', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+  '.jxl': 'image/jxl', '.jp2': 'image/jp2', '.psd': 'image/vnd.adobe.photoshop', '.dng': 'image/x-adobe-dng', '.cr2': 'image/x-canon-cr2', '.cr3': 'image/x-canon-cr3',
+  '.nef': 'image/x-nikon-nef', '.arw': 'image/x-sony-arw', '.orf': 'image/x-olympus-orf', '.rw2': 'image/x-panasonic-rw2', '.raf': 'image/x-fuji-raf', '.raw': 'image/x-raw',
+  '.mp4': 'video/mp4', '.m4v': 'video/x-m4v', '.mov': 'video/quicktime', '.qt': 'video/quicktime', '.webm': 'video/webm', '.mkv': 'video/x-matroska',
+  '.avi': 'video/x-msvideo', '.wmv': 'video/x-ms-wmv', '.asf': 'video/x-ms-asf', '.flv': 'video/x-flv', '.f4v': 'video/x-f4v', '.3gp': 'video/3gpp', '.3g2': 'video/3gpp2',
+  '.mpg': 'video/mpeg', '.mpeg': 'video/mpeg', '.mpe': 'video/mpeg', '.m2v': 'video/mpeg', '.ogv': 'video/ogg',
+  '.mts': 'video/mp2t', '.m2ts': 'video/mp2t', '.ts': 'video/mp2t', '.vob': 'video/dvd', '.divx': 'video/divx', '.hevc': 'video/hevc', '.h264': 'video/h264',
+  '.mxf': 'application/mxf', '.rm': 'application/vnd.rn-realmedia', '.rmvb': 'application/vnd.rn-realmedia-vbr', '.dv': 'video/x-dv', '.insv': 'video/mp4', '.lrv': 'video/mp4',
+};
+const VIDEO_EXT = /\.(mp4|m4v|mov|qt|webm|mkv|avi|wmv|asf|flv|f4v|3gp|3g2|mpe?g|mpe|m2v|ogv|mts|m2ts|ts|vob|divx|hevc|h264|mxf|rmvb|rm|dv|insv|lrv)$/i;
+const IMAGE_EXT = /\.(jpe?g|jpe|jfif|pjpeg|png|apng|gif|webp|avif|heics?|heif|hif|bmp|dib|tiff?|svg|ico|jxl|jp2|psd|dng|cr2|cr3|nef|arw|orf|rw2|raf|raw)$/i;
+export const fileExt = (name: string) => (/\.[a-z0-9]{1,6}$/i.exec(name)?.[0] ?? '').toLowerCase();
+/** 'image' | 'video' según el tipo MIME o, si el navegador no lo da (o da application/octet-stream), por la extensión. */
+export function kindOfFile(name: string, mime = ''): 'image' | 'video' | null {
+  if (mime.startsWith('video/')) return 'video';
+  if (mime.startsWith('image/')) return 'image';
+  return VIDEO_EXT.test(name) ? 'video' : IMAGE_EXT.test(name) ? 'image' : null;
+}
+export const contentTypeOf = (name: string, mime = '') => (mime && mime !== 'application/octet-stream' ? mime : MIME_BY_EXT[fileExt(name)] ?? 'application/octet-stream');
+/** Para <input accept>: todos los formatos de foto y video (incluye los que el sistema no clasifica como image/* o video/*). */
+export const MEDIA_ACCEPT = 'image/*,video/*,' + Object.keys(MIME_BY_EXT).join(',');
+export const IMAGE_ACCEPT = 'image/*,' + Object.keys(MIME_BY_EXT).filter(e => IMAGE_EXT.test(e)).join(',');
+export const VIDEO_ACCEPT = 'video/*,' + Object.keys(MIME_BY_EXT).filter(e => VIDEO_EXT.test(e)).join(',');
+export const UploadPurpose = z.enum(['catalog', 'evidence']);
+export const UploadInit = z.object({ purpose: UploadPurpose, name: z.string().trim().min(1).max(255), size: z.number().int().positive(), type: z.string().max(120).default('') });
+export const UploadComplete = z.object({ token: z.string().min(20).max(4000), parts: z.array(z.object({ n: z.number().int().min(1).max(10000), etag: z.string().min(1).max(200) })).min(1).max(10000) });

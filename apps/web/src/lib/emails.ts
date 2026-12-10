@@ -1,5 +1,6 @@
+import { appUrl } from '@/lib/env';
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-const base = () => process.env.APP_URL ?? 'http://localhost:3000';
+const base = () => appUrl();
 const phone = () => process.env.BUSINESS_PHONE;
 const shell = (title: string, body: string) => `<div style="background:#070707;padding:24px;font-family:system-ui,Arial,sans-serif;color:#f5f5f5"><div style="max-width:520px;margin:auto;background:#111;border:1px solid #2a2a2a;border-radius:16px;padding:24px"><h1 style="margin:0 0 12px;font-size:22px;color:#ffc31f">${esc(title)}</h1>${body}<p style="color:#a3a3a3;font-size:12px;margin-top:24px">Dip House · Lavado premium a domicilio</p></div></div>`;
 const btn = (href: string, label: string) => `<p><a href="${esc(href)}" style="display:inline-block;background:#ffc31f;color:#140e00;font-weight:700;padding:12px 22px;border-radius:999px;text-decoration:none">${esc(label)}</a></p>`;

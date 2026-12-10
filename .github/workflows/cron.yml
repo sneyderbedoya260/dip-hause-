@@ -1,0 +1,19 @@
+# Recordatorios y limpieza cada 15 minutos para Vercel (el plan Hobby solo permite un cron diario)
+# o para un servicio que se duerme (Render free). En un servidor propio o Render de pago NO hace falta.
+# Actívalo definiendo en GitHub → Settings → Secrets and variables → Actions:
+#   variable CRON_URL = https://tu-dominio/api/cron      secreto CRON_SECRET = el mismo valor que en la app
+name: Cron
+on:
+  schedule: [{ cron: "*/15 * * * *" }]
+  workflow_dispatch:
+jobs:
+  ping:
+    if: vars.CRON_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          CRON_URL: ${{ vars.CRON_URL }}
+        run: |
+          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$CRON_URL"

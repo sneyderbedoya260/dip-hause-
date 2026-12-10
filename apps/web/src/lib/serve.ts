@@ -2,21 +2,18 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { MIME_BY_EXT } from '@dip/shared';
 
-export const TYPES: Record<string, string> = {
-  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.jfif': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif',
-  '.heic': 'image/heic', '.heif': 'image/heif', '.bmp': 'image/bmp', '.tif': 'image/tiff', '.tiff': 'image/tiff', '.svg': 'image/svg+xml',
-  '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.mkv': 'video/x-matroska', '.avi': 'video/x-msvideo',
-  '.wmv': 'video/x-ms-wmv', '.flv': 'video/x-flv', '.3gp': 'video/3gpp', '.3g2': 'video/3gpp2', '.mpg': 'video/mpeg', '.mpeg': 'video/mpeg', '.ogv': 'video/ogg',
-};
-
-/** Envía un archivo con soporte de Range (necesario para reproducir video en iPhone). */
-export async function serveFile(req: Request, file: string, cache = 'public, max-age=31536000, immutable') {
+/** Envía un archivo del disco con soporte de Range (necesario para reproducir y adelantar video, sobre todo en iPhone) y caché condicional. */
+export async function serveFile(req: Request, file: string, cache = 'public, max-age=31536000, immutable', download?: string) {
   const st = await stat(file).catch(() => null);
   if (!st?.isFile()) return new Response('No encontrado', { status: 404 });
   const ext = path.extname(file).toLowerCase();
-  const headers: Record<string, string> = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' };
+  const etag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+  const headers: Record<string, string> = { 'Content-Type': MIME_BY_EXT[ext] ?? 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': cache, ETag: etag, 'Last-Modified': st.mtime.toUTCString(), 'X-Content-Type-Options': 'nosniff' };
   if (ext === '.svg') headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+  if (download) headers['Content-Disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(download)}`;
+  if (req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': cache } });
   let start = 0, end = st.size - 1, status = 200;
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') ?? '');
   if (m && (m[1] || m[2])) {
@@ -25,5 +22,6 @@ export async function serveFile(req: Request, file: string, cache = 'public, max
     status = 206; headers['Content-Range'] = `bytes ${start}-${end}/${st.size}`;
   }
   headers['Content-Length'] = String(end - start + 1);
-  return new Response(Readable.toWeb(createReadStream(file, { start, end })) as ReadableStream, { status, headers });
+  if (req.method === 'HEAD') return new Response(null, { status, headers });
+  return new Response(Readable.toWeb(createReadStream(file, { start, end, highWaterMark: 256 * 1024 })) as ReadableStream, { status, headers });
 }

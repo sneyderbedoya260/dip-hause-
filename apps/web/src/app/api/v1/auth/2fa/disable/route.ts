@@ -13,7 +13,7 @@ import { fail, handle, ok } from '@/lib/http';
 /** Desactivar 2FA exige la contraseña Y un código vigente. */
 export const POST = (req: Request) => handle(async () => {
   const a = await requireRole(req, ['admin', 'employee'], { allowNoMfa: true });
-  if (!allow(`2fa-disable:${a.user.id}`, 5, 15 * 60e3)) return fail('Demasiados intentos.', 429);
+  if (!await allow(`2fa-disable:${a.user.id}`, 5, 15 * 60e3)) return fail('Demasiados intentos.', 429);
   const { password, code } = z.object({ password: z.string().max(128), code: z.string().max(20) }).parse(await req.json());
   const [u] = await db.select().from(users).where(eq(users.id, a.user.id));
   if (!u.totpEnabledAt || !u.totpSecret) return fail('La verificación en dos pasos no está activa');

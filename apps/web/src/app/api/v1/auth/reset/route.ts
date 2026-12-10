@@ -11,7 +11,7 @@ import { fail, handle, ok } from '@/lib/http';
 
 export const POST = (req: Request) => handle(async () => {
   checkOrigin(req);
-  if (!allow(`reset:${clientIp(req)}`, 10, 3600e3)) return fail('Demasiados intentos.', 429);
+  if (!await allow(`reset:${clientIp(req)}`, 10, 3600e3)) return fail('Demasiados intentos.', 429);
   const { token, password } = ResetInput.parse(await req.json());
   const userId = await consumeResetToken(token);
   if (!userId) return fail('El enlace no es válido o ya venció. Solicita uno nuevo.', 400);

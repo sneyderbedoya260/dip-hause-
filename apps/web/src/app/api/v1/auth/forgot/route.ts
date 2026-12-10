@@ -1,3 +1,5 @@
+import { after } from 'next/server';
+import { appUrl } from '@/lib/env';
 import { eq } from 'drizzle-orm';
 import { ForgotInput } from '@dip/shared';
 import { db } from '@/db';
@@ -15,12 +17,12 @@ export const POST = (req: Request) => handle(async () => {
   checkOrigin(req);
   const { email, audience } = ForgotInput.parse(await req.json());
   const reply = ok({ ok: true, message: 'Si el correo está registrado, te enviamos un enlace para restablecer tu contraseña.' });
-  if (!allow(`forgot:ip:${clientIp(req)}`, 5, 3600e3) || !allow(`forgot:em:${email}`, 3, 3600e3)) return reply;
+  if (!await allow(`forgot:ip:${clientIp(req)}`, 5, 3600e3) || !await allow(`forgot:em:${email}`, 3, 3600e3)) return reply;
   const [u] = await db.select().from(users).where(eq(users.email, email));
   if (u && u.active && (audience === 'staff') === (u.role !== 'customer')) {
     const token = await createResetToken(u.id, MINUTES * 60e3);
-    const link = `${process.env.APP_URL ?? 'http://localhost:3000'}${audience === 'staff' ? '/admin/restablecer' : '/restablecer'}?token=${token}`;
-    void sendMail({ to: u.email, ...resetEmail(u.name, link, MINUTES) }).catch(e => console.error('[correo] reset', e)); // sin await: mismo tiempo de respuesta
+    const link = `${appUrl()}${audience === 'staff' ? '/admin/restablecer' : '/restablecer'}?token=${token}`;
+    after(() => sendMail({ to: u.email, ...resetEmail(u.name, link, MINUTES) }).catch(e => console.error('[correo] reset', e))); // sin await: mismo tiempo de respuesta
   }
   return reply;
 });

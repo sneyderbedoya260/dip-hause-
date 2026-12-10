@@ -1,13 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { formatCop, formatDuration } from '@dip/shared';
+import { formatCop, formatDuration, kindOfFile, MEDIA_ACCEPT } from '@dip/shared';
+import { fmtSize, pool, uploadFile } from '@/lib/upload-client';
 
 type Extra = { id: string; name: string; description: string; priceCop: number; durationMin: number };
 type Wash = { id: string; name: string; priceCop: number; durationMin: number; extras: Extra[] };
 const label = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 type Ev = { id: string; kind: 'image' | 'video'; name: string; preview: string };
-const ACCEPT = 'image/*,video/*,.heic,.heif,.avif,.jfif,.tif,.tiff,.bmp,.mov,.mkv,.avi,.wmv,.flv,.3gp,.3g2,.m4v,.mts,.m2ts,.mpg,.mpeg,.ogv';
+type Job = { key: string; name: string; size: number; p: number; err?: string };
 const empty = { customerName: '', phone: '', email: '', vehicle: '', plate: '', address: '', refs: '', notes: '' };
 
 export default function Agendar() {
@@ -18,7 +19,10 @@ export default function Agendar() {
   const [date, setDate] = useState(''); const [time, setTime] = useState('');
   const [f, setF] = useState(empty); const [method, setMethod] = useState<'mercadopago' | 'cash'>('mercadopago');
   const [accept, setAccept] = useState(false);
-  const [ev, setEv] = useState<Ev[]>([]); const [uploading, setUploading] = useState(false);
+  const [ev, setEv] = useState<Ev[]>([]); const [jobs, setJobs] = useState<Job[]>([]);
+  const [noPrev, setNoPrev] = useState<string[]>([]); // HEIC y otros formatos sin vista previa en este navegador
+  const uploading = jobs.some(j => j.p < 1 && !j.err);
+  const patch = (key: string, v: Partial<Job>) => setJobs(js => js.map(j => (j.key === key ? { ...j, ...v } : j)));
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [done, setDone] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,19 +37,24 @@ export default function Agendar() {
   const toggle = (id: string) => setPicked(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
   const set = (k: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
 
-  async function addEvidence(files: FileList | null) {
-    if (!files?.length) return;
-    setErr(''); setUploading(true);
-    const added: Ev[] = [];
-    for (const file of Array.from(files)) {
-      if (ev.length + added.length >= 10) { setErr('Máximo 10 archivos.'); break; }
-      const fd = new FormData(); fd.append('file', file);
-      const r = await fetch('/api/v1/evidence', { method: 'POST', body: fd });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setErr(`${file.name}: ${d.error ?? 'no se pudo subir'}`); continue; }
-      added.push({ id: d.id, kind: d.kind, name: file.name, preview: URL.createObjectURL(file) });
-    }
-    setEv(prev => [...prev, ...added]); setUploading(false);
+  /** Sube las evidencias de 3 en 3, por partes y con reintentos (videos grandes desde el celular). Se conservan los originales. */
+  async function addEvidence(list: FileList | null) {
+    if (!list?.length) return;
+    setErr('');
+    const room = 10 - ev.length - jobs.filter(j => !j.err && j.p < 1).length;
+    const files = Array.from(list).filter(f => { if (kindOfFile(f.name, f.type)) return true; setErr(`${f.name}: no es una foto ni un video`); return false; });
+    if (files.length > room) setErr('Máximo 10 archivos.');
+    const take = files.slice(0, Math.max(0, room));
+    const batch = take.map(f => ({ key: crypto.randomUUID(), name: f.name, size: f.size, p: 0 }));
+    setJobs(js => [...js.filter(j => !j.err), ...batch]);
+    await pool(take, 3, async (file, i) => {
+      const key = batch[i].key;
+      try {
+        const d = await uploadFile(file, 'evidence', { onProgress: p => patch(key, { p }) });
+        setEv(prev => [...prev, { id: d.id!, kind: d.kind, name: file.name, preview: URL.createObjectURL(file) }]);
+        setJobs(js => js.filter(j => j.key !== key));
+      } catch (e) { patch(key, { err: (e as Error).message || 'no se pudo subir' }); }
+    });
   }
   async function submit() {
     setErr('');
@@ -86,9 +95,11 @@ export default function Agendar() {
         <label className="f" key={k}>{l}<input value={f[k]} onChange={set(k)} type={k === 'email' ? 'email' : k === 'phone' ? 'tel' : 'text'} /></label>)}
       <div className="f"><span style={{ fontWeight: 600, fontSize: 14 }}>Evidencias del estado del vehículo <b style={{ color: 'var(--red)' }} aria-label="obligatorio">*</b></span>
         <p className="note" style={{ margin: '2px 0 0' }}>Presente aquí las evidencias del estado de su vehículo (fotos y/o videos). Es obligatorio para poder agendar.</p>
-        <label className={`drop${uploading ? ' loading' : ''}`}>{uploading ? 'Subiendo…' : 'Subir fotos o videos'}<input className="vh" type="file" multiple accept={ACCEPT} onChange={e => { addEvidence(e.target.files); e.target.value = ''; }} /></label>
+        <label className={`drop${uploading ? ' loading' : ''}`}>{uploading ? 'Subiendo… puedes seguir llenando el formulario' : 'Subir fotos o videos'}<input className="vh" type="file" multiple accept={MEDIA_ACCEPT} onChange={e => { addEvidence(e.target.files); e.target.value = ''; }} /></label>
+        {jobs.length > 0 && <div className="upl" aria-live="polite">{jobs.map(j => (
+          <div key={j.key} className={`upl-i${j.err ? ' err' : ''}`}><span className="nm">{j.name}</span><span className="note">{j.err ?? `${Math.round(j.p * 100)} % · ${fmtSize(j.size)}`}</span><span className="bar"><i style={{ width: `${j.err ? 100 : Math.round(j.p * 100)}%` }} /></span></div>))}</div>}
         {ev.length > 0 && <><div className="mgrid">{ev.map(x => (
-          <div className="mi" key={x.id}>{x.kind === 'video' ? <video src={x.preview} muted playsInline preload="metadata" /> : <img src={x.preview} alt={x.name} />}
+          <div className="mi" key={x.id}>{x.kind === 'video' ? <video src={x.preview} muted playsInline preload="metadata" /> : noPrev.includes(x.id) ? <span className="ph">{x.name}</span> : <img src={x.preview} alt={x.name} onError={() => setNoPrev(p => [...p, x.id])} />}
             {x.kind === 'video' && <span className="vb">video</span>}
             <button type="button" onClick={() => setEv(ev.filter(y => y.id !== x.id))} aria-label={`Quitar ${x.name}`}>✕</button></div>))}</div>
           <p className="note">{ev.length} archivo(s) adjunto(s)</p></>}</div>

@@ -1,10 +1,30 @@
-# Servidor Hetzner: la imagen ya viene compilada desde GitHub (no se compila aquí).
-# En .env define APP_IMAGE=ghcr.io/TU_USUARIO/dip-house:latest
+# Servidor propio (Hetzner u otro VPS): la imagen ya viene compilada desde GitHub (no se compila aquí).
+# En .env define APP_IMAGE=ghcr.io/TU_USUARIO/dip-house:latest y POSTGRES_PASSWORD.
+# Para Render o Vercel no se usa este archivo: ver render.yaml / vercel.json y DEPLOY.md.
 x-logging: &logging
   driver: json-file
   options: { max-size: "10m", max-file: "3" }   # los logs no llenan el disco
 
 services:
+  db:                                           # PostgreSQL 17 (datos en el volumen pgdata)
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dip}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env (scripts/gen-secrets.sh)}
+      POSTGRES_DB: ${POSTGRES_DB:-diphouse}
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=50", "-c", "work_mem=8MB"]
+    shm_size: 128m
+    mem_limit: 512m
+    logging: *logging
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dip} -d ${POSTGRES_DB:-diphouse}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   app:
     image: ${APP_IMAGE:-dip-house:local}
     build: .                                    # solo para probar en tu computador: docker compose build
@@ -12,12 +32,15 @@ services:
     env_file: .env
     environment:
       NODE_OPTIONS: --max-old-space-size=512
+      DATABASE_URL: postgres://${POSTGRES_USER:-dip}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-diphouse}
+    depends_on:
+      db: { condition: service_healthy }
     mem_limit: 768m                             # tope de memoria: nunca acapara el servidor
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     logging: *logging
     volumes:
-      - appdata:/data                           # base SQLite, catálogo, evidencias y copias
+      - appdata:/data                           # catálogo y evidencias (si STORAGE_DRIVER=local) y copias
     expose: ["3000"]
 
   caddy:                                        # HTTPS automático (Let's Encrypt) + compresión
@@ -35,6 +58,7 @@ services:
       - caddy_config:/config
 
 volumes:
+  pgdata:
   appdata:
   caddy_data:
   caddy_config:

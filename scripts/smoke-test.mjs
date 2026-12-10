@@ -47,9 +47,17 @@ if (washes[0]) {
 
 if (write) {
   console.log('\n— Pruebas con escritura (crean datos de PRUEBA; bórralos después) —');
-  const fd = new FormData(); fd.append('file', new Blob([PNG], { type: 'image/png' }), 'prueba.png');
-  const up = await get('/api/v1/evidence', { method: 'POST', body: fd }); const ev = await json(up);
-  ok(up.status === 201 && ev?.id, 'Subida de evidencia (foto)', `estado ${up.status}`);
+  // Subida en 3 pasos: init → PUT de cada parte (a la app o directo a S3/R2) → complete
+  const post = (p, b) => get(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  const init = await post('/api/v1/uploads/init', { purpose: 'evidence', name: 'prueba.png', size: PNG.length, type: 'image/png' }); const plan = await json(init);
+  let ev = null;
+  if (ok(init.status === 201 && plan?.parts?.length === 1, `Subida de evidencia: plan (${plan?.driver ?? '?'})`, `estado ${init.status} ${plan?.error ?? ''}`)) {
+    const p = plan.parts[0], url = p.url.startsWith('http') ? p.url : base + p.url;
+    const put = await fetch(url, { method: 'PUT', body: PNG, headers: { 'Content-Type': plan.driver === 's3' ? plan.contentType : 'application/octet-stream' } });
+    ok(put.ok && !!put.headers.get('etag'), 'Subida de evidencia: envío del archivo' + (plan.driver === 's3' ? ' (si falla, revisa el CORS del bucket: npm run storage:setup)' : ''), `estado ${put.status}`);
+    const done = await post('/api/v1/uploads/complete', { token: plan.token, parts: [{ n: 1, etag: put.headers.get('etag') }] }); ev = await json(done);
+    ok(done.status === 201 && ev?.id, 'Subida de evidencia (foto) completa', `estado ${done.status} ${ev?.error ?? ''}`);
+  }
   if (washes[0] && slot && ev?.id) {
     const body = { washId: washes[0].id, ...slot, customerName: 'PRUEBA ENSAYO (borrar)', phone: '3000000000', email: 'prueba@ejemplo.com', vehicle: 'Prueba', plate: 'PRU000', address: 'Dirección de prueba 123', paymentMethod: 'cash', evidenceIds: [ev.id], acceptPrivacy: true };
     const noEv = await get('/api/v1/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, evidenceIds: [] }) }); ok(noEv.status === 400, 'Sin evidencias NO se puede agendar', `estado ${noEv.status}`);

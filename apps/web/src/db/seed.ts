@@ -1,4 +1,4 @@
-import { db } from './index';
+import { client, db } from './index';
 import { washes, washExtras, products, settings } from './schema';
 
 async function main() {
@@ -23,4 +23,4 @@ async function main() {
   }
   console.log('Seed listo');
 }
-main();
+main().finally(() => client.end());

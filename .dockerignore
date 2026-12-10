@@ -7,3 +7,7 @@ node_modules
 **/*.db
 data
 backups
+**/.pgdata
+**/data
+.vercel
+**/tsconfig.tsbuildinfo

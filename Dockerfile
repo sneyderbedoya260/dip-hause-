@@ -17,7 +17,7 @@ RUN npm run build
 # --- runtime (liviano: solo lo que la app necesita) ---
 FROM node:22-bookworm-slim AS run
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=512 \
-    DATABASE_URL=file:/data/app.db UPLOAD_DIR=/data/uploads EVIDENCE_DIR=/data/evidence
+    UPLOAD_DIR=/data/uploads EVIDENCE_DIR=/data/evidence MIGRATIONS_DIR=/app/apps/web/drizzle
 WORKDIR /app
 RUN useradd --uid 1001 --create-home app && mkdir -p /data/uploads /data/evidence /data/backups && chown -R app:app /data
 COPY --from=build --chown=app:app /app/apps/web/.next/standalone ./

@@ -10,3 +10,8 @@ backups
 .expo
 dist
 .DS_Store
+
+# Postgres local (npm run db:local) y archivos de prueba
+apps/web/.pgdata
+.pgdata
+.vercel

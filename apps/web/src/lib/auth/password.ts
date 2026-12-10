@@ -9,7 +9,8 @@ export async function hashPassword(pw: string) {
   const salt = randomBytes(16);
   return `scrypt$${N}$${R}$${P}$${salt.toString('base64')}$${(await scrypt(pw, salt)).toString('base64')}`;
 }
-export async function verifyPassword(pw: string, stored: string) {
+export async function verifyPassword(pw: string, stored: string | null) {
+  if (!stored) { await fakeVerify(pw); return false; } // cuenta solo con Google: no tiene contraseña
   const [alg, n, r, p, salt, hash] = stored.split('$');
   if (alg !== 'scrypt') return false;
   const key = await scrypt(pw, Buffer.from(salt, 'base64'), +n, +r, +p);
@@ -18,7 +19,7 @@ export async function verifyPassword(pw: string, stored: string) {
 }
 /** Gasta el mismo tiempo cuando el usuario no existe, para no revelar qué correos están registrados. */
 let dummy: string | undefined;
-export async function fakeVerify(pw: string) { dummy ??= await hashPassword('relleno-para-igualar-tiempos'); await verifyPassword(pw, dummy); }
+export async function fakeVerify(pw: string) { dummy ??= await hashPassword('relleno-para-igualar-tiempos'); await verifyPassword(pw, dummy as string); }
 
 const COMMON = new Set(['password12', '1234567890', 'qwertyuiop', 'contraseña', 'contrasena1', 'admin12345', 'password123', '12345678910', 'abc1234567', 'iloveyou12', 'diphouse123', 'lavadoauto']);
 export function passwordProblem(pw: string, email = '', min = 10): string | null {

@@ -1,3 +1,4 @@
+import { appUrl } from '@/lib/env';
 import { cookies } from 'next/headers';
 import { fail } from '@/lib/http';
 import { Audience, AuthUser, Role, cookieName, resolveSession } from './session';
@@ -6,7 +7,7 @@ import { Audience, AuthUser, Role, cookieName, resolveSession } from './session'
 export function checkOrigin(req: Request) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return;
   const origin = req.headers.get('origin');
-  const allowed = new URL(process.env.APP_URL ?? 'http://localhost:3000').origin;
+  const allowed = new URL(appUrl()).origin;
   if (origin) { if (origin !== allowed && !(process.env.NODE_ENV !== 'production' && /^https?:\/\/localhost(:\d+)?$/.test(origin))) throw fail('Origen no permitido', 403); return; }
   const site = req.headers.get('sec-fetch-site');
   if (site && site !== 'same-origin' && site !== 'none') throw fail('Origen no permitido', 403);

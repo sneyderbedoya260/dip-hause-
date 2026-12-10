@@ -17,9 +17,9 @@ const MAX_FAILS = 5;
 export async function loginFlow(req: Request, aud: Audience) {
   checkOrigin(req);
   const ip = clientIp(req);
-  if (!allow(`login:ip:${ip}`, 30, 15 * 60e3)) return fail('Demasiados intentos. Espera unos minutos.', 429);
+  if (!await allow(`login:ip:${ip}`, 30, 15 * 60e3)) return fail('Demasiados intentos. Espera unos minutos.', 429);
   const { email, password } = LoginInput.parse(await req.json());
-  if (!allow(`login:${aud}:${email}`, 8, 15 * 60e3)) return fail('Demasiados intentos. Espera unos minutos.', 429);
+  if (!await allow(`login:${aud}:${email}`, 8, 15 * 60e3)) return fail('Demasiados intentos. Espera unos minutos.', 429);
 
   const [u] = await db.select().from(users).where(eq(users.email, email));
   const roleOk = !!u && (aud === 'staff' ? u.role !== 'customer' : u.role === 'customer');

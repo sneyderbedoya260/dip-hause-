@@ -1,5 +1,6 @@
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
-import { AppointmentInput } from '@dip/shared';
+import { and, asc, count, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
+import { NextResponse } from 'next/server';
+import { AppointmentInput, AppointmentStatus, DateStr } from '@dip/shared';
 import { db } from '@/db';
 import { appointments, evidence, washExtras, washes } from '@/db/schema';
 import { getAuth, requireRole } from '@/lib/auth/guard';
@@ -30,13 +31,32 @@ export const POST = (req: Request) => handle(async () => {
   await db.update(evidence).set({ appointmentId: a.id }).where(inArray(evidence.id, evIds));
   return ok({ ...a, evidence: evIds.length }, 201);
 });
-/** Personal: el admin ve todas; el empleado solo las que tiene asignadas. ?status=pendiente|confirmada|... */
+/**
+ * Personal: el admin ve todas; el empleado solo las que tiene asignadas. Todo se filtra en Postgres (con índices):
+ *   ?status=pendiente|confirmada|completada|cancelada|todas   ?from=YYYY-MM-DD&to=YYYY-MM-DD   ?limit=300 (máx. 3000)
+ *   ?counts=1 → { pendiente: n, confirmada: n, … }
+ * Por confirmar / confirmadas salen de la más próxima a la más lejana; el historial, de la más reciente hacia atrás.
+ */
 export const GET = (req: Request) => handle(async () => {
   const a = await requireRole(req, ['admin', 'employee']);
-  const status = new URL(req.url).searchParams.get('status');
-  const rows = await db.select().from(appointments).where(a.user.role === 'employee' ? eq(appointments.assignedTo, a.user.id) : undefined).orderBy(desc(appointments.date), desc(appointments.time));
-  const out = status ? rows.filter(r => r.status === status) : rows;
-  const ev: { id: string; kind: string; appointmentId: string | null }[] = [];
-  for (let i = 0; i < out.length; i += 400) ev.push(...await db.select({ id: evidence.id, kind: evidence.kind, appointmentId: evidence.appointmentId }).from(evidence).where(inArray(evidence.appointmentId, out.slice(i, i + 400).map(r => r.id))));
-  return ok(out.map(r => ({ ...r, evidence: ev.filter(e => e.appointmentId === r.id).map(e => ({ id: e.id, kind: e.kind })) })));
+  const q = new URL(req.url).searchParams;
+  const mine = a.user.role === 'employee' ? eq(appointments.assignedTo, a.user.id) : undefined;
+  if (q.get('counts')) {
+    const rows = await db.select({ status: appointments.status, n: count() }).from(appointments).where(mine).groupBy(appointments.status);
+    return ok(Object.fromEntries(rows.map(r => [r.status, r.n])));
+  }
+  const status = AppointmentStatus.safeParse(q.get('status')).data;
+  const from = DateStr.safeParse(q.get('from')).data, to = DateStr.safeParse(q.get('to')).data;
+  const limit = Math.min(3000, Math.max(1, +(q.get('limit') ?? 300) || 300));
+  const upcoming = status === 'pendiente' || status === 'confirmada' || !!(from && to);
+  const rows = await db.select().from(appointments)
+    .where(and(mine, status ? eq(appointments.status, status) : undefined, from ? gte(appointments.date, from) : undefined, to ? lte(appointments.date, to) : undefined))
+    .orderBy(...(upcoming ? [asc(appointments.date), asc(appointments.time)] : [desc(appointments.date), desc(appointments.time)])).limit(limit + 1);
+  const more = rows.length > limit, out = rows.slice(0, limit);
+  // Evidencias de estas citas en UNA consulta, agrupadas con un Map (antes: un filtro por cada cita)
+  const ev = new Map<string, { id: string; kind: 'image' | 'video' }[]>();
+  if (out.length) for (const e of await db.select({ id: evidence.id, kind: evidence.kind, appointmentId: evidence.appointmentId }).from(evidence).where(inArray(evidence.appointmentId, out.map(r => r.id)))) {
+    const l = ev.get(e.appointmentId!); if (l) l.push({ id: e.id, kind: e.kind }); else ev.set(e.appointmentId!, [{ id: e.id, kind: e.kind }]);
+  }
+  return NextResponse.json(out.map(r => ({ ...r, evidence: ev.get(r.id) ?? [] })), { headers: { 'X-Has-More': String(more) } });
 });

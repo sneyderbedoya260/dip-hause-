@@ -11,7 +11,7 @@ import { fail, handle, ok } from '@/lib/http';
 /** Paso 2: confirma con un código de la app. Devuelve los códigos de respaldo (se muestran una sola vez). */
 export const POST = (req: Request) => handle(async () => {
   const a = await requireRole(req, ['admin', 'employee'], { allowNoMfa: true });
-  if (!allow(`2fa-enable:${a.user.id}`, 10, 15 * 60e3)) return fail('Demasiados intentos.', 429);
+  if (!await allow(`2fa-enable:${a.user.id}`, 10, 15 * 60e3)) return fail('Demasiados intentos.', 429);
   const { code } = TotpCode.parse(await req.json());
   const [u] = await db.select().from(users).where(eq(users.id, a.user.id));
   if (u.totpEnabledAt) return fail('La verificación en dos pasos ya está activa');

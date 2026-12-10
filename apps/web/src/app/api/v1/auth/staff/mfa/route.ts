@@ -1,9 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { MfaInput } from '@dip/shared';
 import { db } from '@/db';
 import { users } from '@/db/schema';
 import { checkOrigin } from '@/lib/auth/guard';
+import { MFA_COOKIE } from '@/lib/auth/google';
 import { decrypt } from '@/lib/auth/crypto';
 import { allow, clientIp } from '@/lib/auth/ratelimit';
 import { createSession, setSessionCookie } from '@/lib/auth/session';
@@ -14,8 +16,11 @@ import { fail, handle } from '@/lib/http';
 /** 2.º paso del login del personal: código de la app autenticadora (o un código de respaldo). */
 export const POST = (req: Request) => handle(async () => {
   checkOrigin(req);
-  if (!allow(`mfa:${clientIp(req)}`, 20, 15 * 60e3)) return fail('Demasiados intentos. Espera unos minutos.', 429);
-  const { mfaToken, code } = MfaInput.parse(await req.json());
+  if (!await allow(`mfa:${clientIp(req)}`, 20, 15 * 60e3)) return fail('Demasiados intentos. Espera unos minutos.', 429);
+  // El token del paso 1 llega en el cuerpo (login con contraseña / app móvil) o en una cookie (login con Google)
+  const body = MfaInput.partial({ mfaToken: true }).parse(await req.json());
+  const mfaToken = body.mfaToken ?? z.string().min(20).max(200).safeParse(req.headers.get('cookie')?.split(/;\s*/).find(c => c.startsWith(MFA_COOKIE + '='))?.slice(MFA_COOKIE.length + 1)).data, code = body.code;
+  if (!mfaToken) return fail('La verificación venció. Inicia sesión de nuevo.', 401);
   const t = await peekToken(mfaToken, 'mfa'); // cada intento cuenta; a los 5 el paso expira
   if (!t) return fail('La verificación venció. Inicia sesión de nuevo.', 401);
   const [u] = await db.select().from(users).where(eq(users.id, t.userId));
@@ -35,5 +40,6 @@ export const POST = (req: Request) => handle(async () => {
   const mobile = req.headers.get('x-client') === 'mobile';
   const res = NextResponse.json({ user: { id: u.id, name: u.name, email: u.email, role: u.role }, ...(mobile ? { token } : {}) });
   if (!mobile) setSessionCookie(res, 'staff', token);
+  res.cookies.set(MFA_COOKIE, '', { path: '/', maxAge: 0 });
   return res;
 });

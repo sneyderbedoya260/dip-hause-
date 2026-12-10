@@ -1,29 +1,41 @@
+import { PassThrough } from 'node:stream';
 import ExcelJS from 'exceljs';
 import { METHOD_LABEL, Report } from './reports';
 
 const MONEY = '"$"#,##0';
 const BRAND = 'FFFFC31F', DARK = 'FF111111';
 
-/** Excel con SOLO los datos del periodo pedido, en hojas separadas y con formato. */
-export async function reportXlsx(r: Report, employees: Map<string, string>): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+/**
+ * Excel con SOLO los datos del periodo pedido, en hojas separadas y con formato.
+ * Se escribe EN STREAMING (fila por fila directo a la descarga): un año con decenas de miles de filas
+ * no arma el libro completo en memoria, y el navegador empieza a recibir el archivo de inmediato.
+ */
+export function reportXlsxStream(r: Report, employees: Map<string, string>): PassThrough {
+  const out = new PassThrough();
+  const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: out, useStyles: true, useSharedStrings: false });
   wb.creator = 'Dip House'; wb.created = new Date();
+  write(wb, r, employees).catch(e => { console.error('[excel]', e); out.destroy(e); });
+  return out;
+}
+async function write(wb: ExcelJS.stream.xlsx.WorkbookWriter, r: Report, employees: Map<string, string>) {
   const sheet = (name: string, cols: { header: string; key: string; width: number; money?: boolean }[], rows: object[], totals?: string[]) => {
     const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
-    ws.columns = cols.map(c => ({ header: c.header, key: c.key, width: c.width, style: c.money ? { numFmt: MONEY } : {} }));
-    ws.addRows(rows);
-    const h = ws.getRow(1); h.font = { bold: true, color: { argb: BRAND } }; h.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: DARK } }; h.alignment = { vertical: 'middle' }; h.height = 22;
+    ws.columns = cols.map(c => ({ key: c.key, width: c.width }));
+    const h = ws.addRow(cols.map(c => c.header)); h.font = { bold: true, color: { argb: BRAND } }; h.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: DARK } }; h.alignment = { vertical: 'middle' }; h.height = 22; h.commit();
+    const money = cols.map((c, i) => (c.money ? i + 1 : 0)).filter(Boolean);
+    for (const x of rows) { const row = ws.addRow(x); for (const i of money) row.getCell(i).numFmt = MONEY; row.commit(); }
     if (totals && rows.length) {
       const t = ws.addRow({}); t.getCell(1).value = 'TOTAL'; t.font = { bold: true };
       cols.forEach((c, i) => { if (totals.includes(c.key)) { const L = ws.getColumn(i + 1).letter; t.getCell(i + 1).value = { formula: `SUM(${L}2:${L}${rows.length + 1})`, result: rows.reduce((s, x) => s + (Number((x as Record<string, unknown>)[c.key]) || 0), 0) }; t.getCell(i + 1).numFmt = c.money ? MONEY : '0'; } });
+      t.commit();
     }
-    return ws;
+    ws.commit();
   };
 
   const k = r.kpis;
   const res = wb.addWorksheet('Resumen');
   res.columns = [{ width: 38 }, { width: 22 }];
-  res.addRow(['Dip House · Reporte']).font = { bold: true, size: 16 };
+  const title = res.addRow(['Dip House · Reporte']); title.font = { bold: true, size: 16 };
   res.addRow(['Periodo', r.from === r.to ? r.from : `${r.from} a ${r.to}`]); res.addRow(['Generado', r.generatedAt]); res.addRow([]);
   const kp: [string, number, boolean][] = [
     ['Dinero que entró', k.income, true], ['   · por citas', k.incomeAppts, true], ['   · por pedidos de productos', k.incomeOrders, true], ['Pagos recibidos (cantidad)', k.payments, false], ['Ticket promedio', k.avgTicket, true],
@@ -31,8 +43,8 @@ export async function reportXlsx(r: Report, employees: Map<string, string>): Pro
     ['Citas (sin canceladas)', k.appts, false], ['Citas completadas', k.apptsDone, false], ['Citas canceladas', k.apptsCancelled, false],
     ['Por cobrar (citas y pedidos sin pagar)', k.receivable, true], ['Pagos de cancelados, por reembolsar', k.refundable, true],
   ];
-  for (const [n, v, m] of kp) { const row = res.addRow([n, v]); if (m) row.getCell(2).numFmt = MONEY; }
-  res.getRow(5).font = { bold: true };
+  kp.forEach(([n, v, m], i) => { const row = res.addRow([n, v]); if (m) row.getCell(2).numFmt = MONEY; if (i === 0) row.font = { bold: true }; });
+  res.commit();
 
   sheet('Por fecha', [
     { header: 'Fecha', key: 'date', width: 13 }, { header: 'Dinero que entró', key: 'income', width: 18, money: true }, { header: 'De citas', key: 'incomeAppts', width: 15, money: true }, { header: 'De pedidos', key: 'incomeOrders', width: 15, money: true },
@@ -46,5 +58,5 @@ export async function reportXlsx(r: Report, employees: Map<string, string>): Pro
   sheet('Servicios', [{ header: 'Servicio', key: 'name', width: 34 }, { header: 'Citas pagadas', key: 'count', width: 15 }, { header: 'Dinero', key: 'income', width: 16, money: true }], r.byService, ['count', 'income']);
   sheet('Productos', [{ header: 'Producto', key: 'name', width: 38 }, { header: 'Unidades', key: 'qty', width: 12 }, { header: 'Dinero', key: 'income', width: 16, money: true }], r.byProduct, ['qty', 'income']);
   sheet('Métodos de pago', [{ header: 'Método', key: 'label', width: 30 }, { header: 'Pagos', key: 'count', width: 10 }, { header: 'Dinero', key: 'income', width: 16, money: true }], r.byMethod.length ? r.byMethod : Object.values(METHOD_LABEL).map(label => ({ label, count: 0, income: 0 })), ['count', 'income']);
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  await wb.commit();
 }

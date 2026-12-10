@@ -1,3 +1,4 @@
+import { appUrl } from '@/lib/env';
 import { eq } from 'drizzle-orm';
 import { MercadoPagoConfig, Preference } from 'mercadopago';
 import { z } from 'zod';
@@ -12,7 +13,7 @@ export const POST = (req: Request) => handle(async () => {
   const b = Body.parse(await req.json());
   const token = process.env.MP_ACCESS_TOKEN;
   if (!token) return fail('Mercado Pago no está configurado (MP_ACCESS_TOKEN)', 503);
-  const base = process.env.APP_URL ?? 'http://localhost:3000', https = base.startsWith('https://');
+  const base = appUrl(), https = base.startsWith('https://');
   let ref: string, items: { id: string; title: string; quantity: number; unit_price: number; currency_id: string }[], payer: { name: string; email: string };
   if (b.appointmentId) {
     const [a] = await db.select().from(appointments).where(eq(appointments.id, b.appointmentId));

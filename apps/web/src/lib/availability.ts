@@ -1,6 +1,7 @@
 import { and, gte, inArray, lte, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { appointments, settings } from '@/db/schema';
+import { cached, invalidate } from './cache';
 
 const TZ = process.env.BUSINESS_TZ ?? 'America/Bogota';
 export function nowInTz() {
@@ -11,7 +12,9 @@ export const addDays = (date: string, n: number) => { const d = new Date(date + 
 const weekday = (date: string) => new Date(date + 'T12:00:00Z').getUTCDay();
 export const hoursNeeded = (min: number) => Math.max(1, Math.ceil(min / 60));
 
-export async function getSettings() {
+export const invalidateSettings = () => invalidate('settings');
+export const getSettings = () => cached('settings', 30_000, loadSettings);
+async function loadSettings() {
   const [s] = await db.select().from(settings).where(eq(settings.id, 1));
   const v = s ?? { id: 1, days: '1,2,3,4,5,6', openHour: 8, closeHour: 18, evidenceRetentionDays: 365 };
   return { days: v.days.split(',').map(Number), open: v.openHour, close: v.closeHour, retention: v.evidenceRetentionDays };
@@ -21,7 +24,8 @@ export async function getSettings() {
 export async function availability(durationMin: number, from: string, days: number) {
   const cfg = await getSettings();
   const to = addDays(from, days);
-  const rows = await db.select().from(appointments).where(and(gte(appointments.date, from), lte(appointments.date, to), inArray(appointments.status, ['pendiente', 'confirmada'])));
+  // Solo las 3 columnas necesarias (no direcciones, notas, etc.): mucho menos que leer y transferir
+  const rows = await db.select({ date: appointments.date, time: appointments.time, durationMin: appointments.durationMin }).from(appointments).where(and(gte(appointments.date, from), lte(appointments.date, to), inArray(appointments.status, ['pendiente', 'confirmada'])));
   const busy: Record<string, Set<number>> = {};
   for (const a of rows) { const s = (busy[a.date] ??= new Set()); const h = +a.time.slice(0, 2); for (let i = 0; i < hoursNeeded(a.durationMin); i++) s.add(h + i); }
   const now = nowInTz(), n = hoursNeeded(durationMin), out: Record<string, string[]> = {};

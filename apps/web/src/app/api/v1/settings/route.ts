@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { settings } from '@/db/schema';
 import { requireRole } from '@/lib/auth/guard';
-import { getSettings } from '@/lib/availability';
+import { getSettings, invalidateSettings } from '@/lib/availability';
 import { fail, handle, ok } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
@@ -15,5 +15,6 @@ export const PUT = (req: Request) => handle(async () => {
   const d = Input.parse(await req.json());
   if (d.closeHour <= d.openHour) return fail('El cierre debe ser después de la apertura');
   await db.update(settings).set({ days: [...new Set(d.days)].sort().join(','), openHour: d.openHour, closeHour: d.closeHour, evidenceRetentionDays: d.evidenceRetentionDays }).where(eq(settings.id, 1));
+  invalidateSettings();
   return ok(d);
 });

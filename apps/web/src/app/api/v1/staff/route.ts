@@ -1,3 +1,5 @@
+import { after } from 'next/server';
+import { appUrl } from '@/lib/env';
 import { randomBytes } from 'node:crypto';
 import { eq, ne } from 'drizzle-orm';
 import { StaffCreateInput } from '@dip/shared';
@@ -21,7 +23,7 @@ export const POST = (req: Request) => handle(async () => {
   if ((await db.select({ id: users.id }).from(users).where(eq(users.email, d.email))).length) return fail('Ya existe una cuenta con ese correo', 409);
   const [u] = await db.insert(users).values({ ...d, passwordHash: await hashPassword(randomBytes(32).toString('hex')) }).returning(pub);
   const token = await createResetToken(u.id, 48 * 3600e3);
-  const link = `${process.env.APP_URL ?? 'http://localhost:3000'}/admin/restablecer?token=${token}`;
-  void sendMail({ to: d.email, ...resetEmail(d.name, link, 48 * 60, true) }).catch(e => console.error('[correo] invitación', e));
+  const link = `${appUrl()}/admin/restablecer?token=${token}`;
+  after(() => sendMail({ to: d.email, ...resetEmail(d.name, link, 48 * 60, true) }).catch(e => console.error('[correo] invitación', e)));
   return ok(u, 201);
 });

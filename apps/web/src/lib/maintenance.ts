@@ -1,16 +1,15 @@
-import { unlink } from 'node:fs/promises';
-import path from 'node:path';
-import { and, eq, inArray, isNull, lt } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, or, isNotNull } from 'drizzle-orm';
 import { db } from '@/db';
-import { appointments, evidence } from '@/db/schema';
+import { appointments, authTokens, evidence, sessions } from '@/db/schema';
 import { getSettings } from './availability';
+import { purgeRateLimits } from './auth/ratelimit';
 import { addDaysStr, dayKey } from './tz';
-import { EVIDENCE_DIR } from './storage';
+import { storage } from './storage';
 
 /** Borra las evidencias que se subieron pero nunca se usaron en una cita (más de 24 h). */
 export async function cleanupEvidence() {
-  const rows = await db.select().from(evidence).where(and(isNull(evidence.appointmentId), lt(evidence.createdAt, new Date(Date.now() - 24 * 3600e3))));
-  for (const r of rows) await unlink(path.join(EVIDENCE_DIR, r.fileName)).catch(() => {});
+  const rows = await db.select({ id: evidence.id, fileName: evidence.fileName }).from(evidence).where(and(isNull(evidence.appointmentId), lt(evidence.createdAt, new Date(Date.now() - 24 * 3600e3)))).limit(5000);
+  await storage.remove('private', rows.map(r => r.fileName));
   if (rows.length) await db.delete(evidence).where(inArray(evidence.id, rows.map(r => r.id)));
   return rows.length;
 }
@@ -23,18 +22,29 @@ export async function purgeOldEvidence() {
   let n = 0;
   for (let i = 0; i < aps.length; i += 400) {
     const ids = aps.slice(i, i + 400).map(a => a.id);
-    const rows = await db.select().from(evidence).where(inArray(evidence.appointmentId, ids));
-    for (const r of rows) await unlink(path.join(EVIDENCE_DIR, r.fileName)).catch(() => {});
+    const rows = await db.select({ id: evidence.id, fileName: evidence.fileName }).from(evidence).where(inArray(evidence.appointmentId, ids));
+    await storage.remove('private', rows.map(r => r.fileName));
     if (rows.length) await db.delete(evidence).where(inArray(evidence.id, rows.map(r => r.id)));
     await db.update(appointments).set({ evidencePurged: true }).where(inArray(appointments.id, ids));
     n += rows.length;
   }
   return n;
 }
+/** Limpieza general: evidencias huérfanas, retención, subidas a medias, sesiones y tokens vencidos, límites de intentos. */
+export async function runMaintenance() {
+  const orphans = await cleanupEvidence();
+  const purged = await purgeOldEvidence();
+  await storage.sweep();
+  const now = new Date();
+  await db.delete(sessions).where(or(lt(sessions.expiresAt, now), lt(sessions.absoluteExpiresAt, now)));
+  await db.delete(authTokens).where(or(lt(authTokens.expiresAt, new Date(Date.now() - 24 * 3600e3)), and(isNotNull(authTokens.usedAt), lt(authTokens.expiresAt, now))));
+  await purgeRateLimits();
+  return { orphans, purged };
+}
 export function startMaintenance() {
   const g = globalThis as { __dhMaint?: NodeJS.Timeout };
   if (g.__dhMaint) return;
-  const run = () => cleanupEvidence().then(() => purgeOldEvidence()).catch(e => console.error('[mantenimiento]', e));
+  const run = () => runMaintenance().catch(e => console.error('[mantenimiento]', e));
   g.__dhMaint = setInterval(run, 3600e3);
-  run();
+  setTimeout(run, 30_000); // no compite con el arranque
 }
