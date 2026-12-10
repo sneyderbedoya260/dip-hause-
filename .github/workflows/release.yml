@@ -18,7 +18,8 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          # nombre fijo: el del repositorio termina en «-» y Docker no lo acepta como nombre de imagen
+          images: ghcr.io/${{ github.repository_owner }}/dip-house
           tags: |
             type=raw,value=latest
             type=sha
