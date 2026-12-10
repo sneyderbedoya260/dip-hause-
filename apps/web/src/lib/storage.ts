@@ -19,10 +19,10 @@ export type Space = 'public' | 'private';
 export type PartUrl = { n: number; url: string };
 export type Plan = { uploadId: string | null; partSize: number; parts: PartUrl[]; contentType: string };
 
-export const EVIDENCE_MAX_MB = +(process.env.EVIDENCE_MAX_MB ?? 1024);
-export const UPLOAD_MAX_MB = +(process.env.UPLOAD_MAX_MB ?? 2048);
-export const UPLOAD_DIR = process.env.UPLOAD_DIR ?? path.join(process.cwd(), 'data', 'uploads');
-export const EVIDENCE_DIR = process.env.EVIDENCE_DIR ?? path.join(path.dirname(UPLOAD_DIR), 'evidence');
+export const EVIDENCE_MAX_MB = +(process.env.EVIDENCE_MAX_MB || 1024);
+export const UPLOAD_MAX_MB = +(process.env.UPLOAD_MAX_MB || 2048);
+export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(process.cwd(), 'data', 'uploads');
+export const EVIDENCE_DIR = process.env.EVIDENCE_DIR || path.join(path.dirname(UPLOAD_DIR), 'evidence');
 const MB = 1024 * 1024;
 /** Trozos de 8 MB (mínimo de S3: 5 MB); como mucho 1000 partes por archivo. */
 export const partSizeFor = (size: number) => Math.max(8 * MB, Math.ceil(size / 1000 / MB) * MB);
@@ -109,7 +109,7 @@ async function s3() {
   const { S3Client } = await import('@aws-sdk/client-s3');
   s3c = new S3Client({
     region: process.env.S3_REGION || 'auto', endpoint: process.env.S3_ENDPOINT || undefined, forcePathStyle: process.env.S3_FORCE_PATH_STYLE === 'true',
-    credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID ?? '', secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? '' },
+    credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID || '', secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '' },
     requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED', // compatible con R2/Backblaze y URLs firmadas
   });
   return s3c;
@@ -171,5 +171,5 @@ export const storage = {
   writePart: local.writePart,
   sweep: () => (DRIVER === 's3' ? s3d : local).sweep(),
   /** URL pública de un archivo del catálogo. */
-  publicUrl: (key: string) => (DRIVER === 's3' ? `${(process.env.S3_PUBLIC_URL ?? '').replace(/\/$/, '')}/${key}` : `/uploads/${key}`),
+  publicUrl: (key: string) => (DRIVER === 's3' ? `${(process.env.S3_PUBLIC_URL || '').replace(/\/$/, '')}/${key}` : `/uploads/${key}`),
 };

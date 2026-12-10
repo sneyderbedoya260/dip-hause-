@@ -13,7 +13,7 @@ export const runtime = 'nodejs';
 export const maxDuration = 120;
 
 /** Como mucho N descargas armándose a la vez por instancia; las demás esperan su turno (protege la memoria en planes de 512 MB). */
-const MAX = Math.max(1, +(process.env.EXPORT_CONCURRENCY ?? 2));
+const MAX = Math.max(1, +(process.env.EXPORT_CONCURRENCY || 2));
 const g = globalThis as { __dhExports?: { active: number; queue: (() => void)[] } };
 const slots = (g.__dhExports ??= { active: 0, queue: [] });
 const WAIT_MS = 60_000, RUN_MS = 110_000; // RUN_MS < maxDuration (Vercel corta la función a los 120 s)

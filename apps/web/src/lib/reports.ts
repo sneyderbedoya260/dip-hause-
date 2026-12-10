@@ -114,7 +114,7 @@ const eqPaid = (col: Parameters<typeof eq>[0]) => eq(col, 'pagado');
  * en la zona horaria del negocio). Viajan ~cientos de filas en vez de decenas de miles: un año completo
  * con 15.000 citas responde en milisegundos y casi sin memoria. Mismas reglas y mismos números que buildReport.
  * ==================================================================================== */
-const TZ = process.env.BUSINESS_TZ ?? 'America/Bogota';
+const TZ = process.env.BUSINESS_TZ || 'America/Bogota';
 type N = number | string | null;
 const num = (v: N) => Number(v ?? 0);
 

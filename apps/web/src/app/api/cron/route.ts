@@ -11,7 +11,7 @@ export const maxDuration = 60;
  * En un servidor que queda encendido (Render web service, Docker) esto ya corre solo cada minuto.
  */
 export async function GET(req: Request) {
-  const secret = process.env.CRON_SECRET ?? '', got = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const secret = process.env.CRON_SECRET || '', got = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (secret.length < 16 || got.length !== secret.length || !timingSafeEqual(Buffer.from(got), Buffer.from(secret))) return Response.json({ error: 'No autorizado' }, { status: 401 });
   const out: Record<string, unknown> = {};
   out.notifications = process.env.NOTIFY_ENABLED === 'true' ? await runNotifications().catch(e => ({ error: String(e) })) : 'desactivadas';

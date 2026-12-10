@@ -5,8 +5,8 @@ import { addDays, nowInTz } from './availability';
 import { customerReminder, staffDigest, type Appt } from './emails';
 import { sendMail } from './mailer';
 
-const EMP_HOUR = () => +(process.env.EMPLOYEE_DIGEST_HOUR ?? 6);
-const CUS_HOUR = () => +(process.env.CUSTOMER_REMINDER_HOUR ?? 17);
+const EMP_HOUR = () => +(process.env.EMPLOYEE_DIGEST_HOUR || 6);
+const CUS_HOUR = () => +(process.env.CUSTOMER_REMINDER_HOUR || 17);
 
 /** Reserva el envío: solo una instancia/ejecución lo logra (clave única). Permite reintentar los fallidos (máx. 3). */
 async function claim(key: string, v: { kind: string; toEmail: string; appointmentId?: string; userId?: string }) {

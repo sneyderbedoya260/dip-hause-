@@ -17,7 +17,7 @@ export async function runMigrations() {
   try {
     await sql`select pg_advisory_lock(${LOCK})`;
     const db = drizzle(sql);
-    await migrate(db, { migrationsFolder: process.env.MIGRATIONS_DIR ?? path.join(process.cwd(), 'drizzle') });
+    await migrate(db, { migrationsFolder: process.env.MIGRATIONS_DIR || path.join(process.cwd(), 'drizzle') });
     await db.insert(settings).values({ id: 1 }).onConflictDoNothing();
     await sql`select pg_advisory_unlock(${LOCK})`;
   } finally {

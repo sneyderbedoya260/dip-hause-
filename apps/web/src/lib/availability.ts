@@ -3,7 +3,7 @@ import { db } from '@/db';
 import { appointments, settings } from '@/db/schema';
 import { cached, invalidate } from './cache';
 
-const TZ = process.env.BUSINESS_TZ ?? 'America/Bogota';
+const TZ = process.env.BUSINESS_TZ || 'America/Bogota';
 export function nowInTz() {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, hour: +p.hour, minute: +p.minute };

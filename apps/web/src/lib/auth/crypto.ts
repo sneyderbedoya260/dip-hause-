@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:
 
 // Cifrado en reposo (AES-256-GCM) para secretos como el de 2FA. La clave sale de DATA_KEY.
 let key: Buffer | undefined;
-const k = () => (key ??= scryptSync(process.env.DATA_KEY ?? 'dev-only-data-key-change-me', 'dip-house/v1', 32));
+const k = () => (key ??= scryptSync(process.env.DATA_KEY || 'dev-only-data-key-change-me', 'dip-house/v1', 32));
 export function encrypt(text: string) {
   const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', k(), iv);
   const enc = Buffer.concat([c.update(text, 'utf8'), c.final()]);
