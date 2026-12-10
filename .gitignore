@@ -15,3 +15,6 @@ dist
 apps/web/.pgdata
 .pgdata
 .vercel
+
+# Valores de producción con claves (nunca a git)
+secretos/

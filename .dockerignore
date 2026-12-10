@@ -11,3 +11,4 @@ backups
 **/data
 .vercel
 **/tsconfig.tsbuildinfo
+secretos
