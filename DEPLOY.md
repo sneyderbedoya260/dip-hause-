@@ -67,7 +67,7 @@ Otros caminos con el mismo código: servidor propio con Docker (sección C, abaj
 2. Completa lo que pide: `DATABASE_URL` (Neon **directa**), `DATA_KEY` (**la misma de Vercel**), `ADMIN_*`, `BUSINESS_*`, `GOOGLE_*`, `S3_*`, `SMTP_*`, `MP_*`. `APP_URL`: vacía (usa la de Render) o el subdominio que le pongas.
 3. `https://dip-house-xxxx.onrender.com/api/health` debe responder `{"ok":true}`. Migra al arrancar (con candado: no choca con Vercel).
 4. Dominio: *Settings → Custom Domains* (p. ej. `app.tudominio.com`); actualiza `APP_URL`, Google y el CORS de R2.
-5. IP real del cliente (límites de intentos): Render agrega a `X-Forwarded-For` sin limpiarlo. Revisa las cabeceras que llegan y, si trae `cf-connecting-ip` o `true-client-ip`, define `CLIENT_IP_HEADER` con esa.
+5. IP real del cliente (límites de intentos): Render agrega a `X-Forwarded-For` sin limpiarlo, así que cualquiera puede falsificar su IP con esa cabecera. El blueprint ya define `CLIENT_IP_HEADER=cf-connecting-ip`, que Cloudflare (delante de Render) reescribe con la IP verdadera. Comprobado el 10/12/2026: con IPs falsas en todas las cabeceras, el límite de 40 intentos del inicio con Google se activa igual.
 
 ## C. Servidor propio (Hetzner u otro VPS) con Docker + HTTPS
 

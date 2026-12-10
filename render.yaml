@@ -26,6 +26,9 @@ services:
       - { key: BUSINESS_TZ, value: America/Bogota }
       - { key: REQUIRE_2FA, value: "true" }
       - { key: NOTIFY_ENABLED, value: "true" }
+      # IP real del visitante (límite de intentos): Render agrega a X-Forwarded-For sin limpiarlo, así que se puede
+      # falsificar; Cloudflare (delante de Render) reescribe cf-connecting-ip con la IP verdadera.
+      - { key: CLIENT_IP_HEADER, value: cf-connecting-ip }
       # APP_URL: la dirección por la que se entra a ESTE despliegue (la de Render o su dominio propio).
       # Si se deja vacía se usa la URL de Render. Debe coincidir con el URI de redirección de Google.
       - { key: APP_URL, sync: false }
