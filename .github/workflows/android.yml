@@ -37,7 +37,7 @@ jobs:
           DH_KEY_ALIAS: ${{ secrets.DH_KEY_ALIAS }}
           DH_KEY_PASSWORD: ${{ secrets.DH_KEY_PASSWORD }}
         run: gradle -p apps/android-admin assembleRelease -PAPP_VERSION_CODE=${{ github.run_number }} --no-daemon
-      - run: cp apps/android-admin/app/build/outputs/apk/release/app-release.apk DipHouse-Admin.apk
+      - run: ls apps/android-admin/app/build/outputs/apk/release/ && cp apps/android-admin/app/build/outputs/apk/release/*.apk DipHouse-Admin.apk
       - uses: actions/upload-artifact@v4
         with: { name: DipHouse-Admin-apk, path: DipHouse-Admin.apk }
       - name: Publicar en Releases (solo con etiqueta)

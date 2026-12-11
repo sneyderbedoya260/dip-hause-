@@ -36,7 +36,8 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig (System.getenv('DH_KEYSTORE') ?: project.findProperty('DH_KEYSTORE')) ? signingConfigs.release : signingConfigs.debug
+            def hasKs = (System.getenv('DH_KEYSTORE') ?: project.findProperty('DH_KEYSTORE')) as boolean
+            signingConfig = hasKs ? signingConfigs.release : signingConfigs.debug
         }
     }
     compileOptions {
