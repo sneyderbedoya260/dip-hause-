@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     tags: ['android-v*']
+    branches: [main]
+    paths: ['apps/android-admin/**', '.github/workflows/android.yml']
 permissions:
   contents: write
 jobs:
