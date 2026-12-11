@@ -1,0 +1,41 @@
+# Compila el APK de administración (Dip House Admin) en GitHub, gratis, y lo deja descargable.
+name: Android APK
+on:
+  workflow_dispatch:
+  push:
+    tags: ['android-v*']
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Preparar firma
+        env:
+          KS_B64: ${{ secrets.DH_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/dip-house-admin.jks"
+            echo "DH_KEYSTORE=$RUNNER_TEMP/dip-house-admin.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin secretos de firma: el APK se firma con una clave temporal y no podrá actualizarse sobre uno anterior."
+          fi
+      - name: Compilar
+        env:
+          DH_STORE_PASSWORD: ${{ secrets.DH_STORE_PASSWORD }}
+          DH_KEY_ALIAS: ${{ secrets.DH_KEY_ALIAS }}
+          DH_KEY_PASSWORD: ${{ secrets.DH_KEY_PASSWORD }}
+        run: gradle -p apps/android-admin assembleRelease -PAPP_VERSION_CODE=${{ github.run_number }} --no-daemon
+      - run: cp apps/android-admin/app/build/outputs/apk/release/app-release.apk DipHouse-Admin.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: DipHouse-Admin-apk, path: DipHouse-Admin.apk }
+      - name: Publicar en Releases (solo con etiqueta)
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        uses: softprops/action-gh-release@v2
+        with: { files: DipHouse-Admin.apk }

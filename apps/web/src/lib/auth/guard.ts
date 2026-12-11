@@ -1,7 +1,10 @@
 import { appUrl } from '@/lib/env';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { fail } from '@/lib/http';
 import { Audience, AuthUser, Role, cookieName, resolveSession } from './session';
+
+/** La app Android de administración se identifica con este User-Agent; desde ella solo puede operar el rol admin. */
+export const isAdminApp = (req: Request) => /DipHouseAdmin\//.test(req.headers.get('user-agent') ?? '');
 
 /** Defensa CSRF para peticiones con cookie: el origen debe ser el de la app. */
 export function checkOrigin(req: Request) {
@@ -25,7 +28,7 @@ export async function getAuth(req: Request): Promise<Auth | null> {
   for (const [token, aud, via] of tries) {
     if (!token) continue;
     const r = await resolveSession(token, aud);
-    if (r) return { ...r, via, token };
+    if (r && (!isAdminApp(req) || r.user.role === 'admin')) return { ...r, via, token };
   }
   return null;
 }
@@ -41,5 +44,7 @@ export async function requireRole(req: Request, roles: Role[], opts: { allowNoMf
 /** Para páginas del servidor (redirigir si no hay sesión). */
 export async function serverUser(aud: Audience) {
   const t = (await cookies()).get(cookieName(aud))?.value;
-  return t ? (await resolveSession(t, aud))?.user ?? null : null;
+  const u = t ? (await resolveSession(t, aud))?.user ?? null : null;
+  if (u && /DipHouseAdmin\//.test((await headers()).get('user-agent') ?? '') && u.role !== 'admin') return null;
+  return u;
 }

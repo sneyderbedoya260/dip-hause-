@@ -4,7 +4,7 @@ import { LoginInput } from '@dip/shared';
 import { db } from '@/db';
 import { users } from '@/db/schema';
 import { fail } from '@/lib/http';
-import { checkOrigin } from './guard';
+import { checkOrigin, isAdminApp } from './guard';
 import { fakeVerify, verifyPassword } from './password';
 import { allow, clientIp } from './ratelimit';
 import { createToken } from './tokens';
@@ -22,7 +22,8 @@ export async function loginFlow(req: Request, aud: Audience) {
   if (!await allow(`login:${aud}:${email}`, 8, 15 * 60e3)) return fail('Demasiados intentos. Espera unos minutos.', 429);
 
   const [u] = await db.select().from(users).where(eq(users.email, email));
-  const roleOk = !!u && (aud === 'staff' ? u.role !== 'customer' : u.role === 'customer');
+  // La app Android (User-Agent «DipHouseAdmin») solo admite administradores: empleados y clientes reciben el mismo error genérico.
+  const roleOk = !!u && (aud === 'staff' ? u.role !== 'customer' && (!isAdminApp(req) || u.role === 'admin') : u.role === 'customer');
   const locked = !!u?.lockedUntil && u.lockedUntil.getTime() > Date.now();
   let ok = false;
   if (u && roleOk && u.active && !locked) ok = await verifyPassword(password, u.passwordHash);

@@ -1,0 +1,47 @@
+plugins { id 'com.android.application' }
+
+// Dirección del panel. Se puede cambiar al compilar:  gradle assembleRelease -PBASE_URL=https://otro-dominio.com
+def baseUrl = (project.findProperty('BASE_URL') ?: 'https://dip-house.vercel.app').toString().replaceAll('/+$', '')
+def appVersionName = (project.findProperty('APP_VERSION') ?: '1.0.0').toString()
+def appVersionCode = (project.findProperty('APP_VERSION_CODE') ?: '1').toString().toInteger()
+
+android {
+    namespace 'co.diphouse.admin'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'co.diphouse.admin'
+        minSdk 24
+        targetSdk 34
+        versionCode appVersionCode
+        versionName appVersionName
+        buildConfigField 'String', 'BASE_URL', "\"${baseUrl}\""
+    }
+    buildFeatures { buildConfig true }
+
+    signingConfigs {
+        release {
+            // Se rellena con variables de entorno (GitHub Actions) o con -P (local). Si faltan, se firma con la clave de depuración.
+            def ks = System.getenv('DH_KEYSTORE') ?: project.findProperty('DH_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('DH_STORE_PASSWORD') ?: project.findProperty('DH_STORE_PASSWORD')
+                keyAlias System.getenv('DH_KEY_ALIAS') ?: project.findProperty('DH_KEY_ALIAS')
+                keyPassword System.getenv('DH_KEY_PASSWORD') ?: project.findProperty('DH_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig (System.getenv('DH_KEYSTORE') ?: project.findProperty('DH_KEYSTORE')) ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError false }
+}

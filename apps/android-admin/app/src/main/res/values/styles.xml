@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.DipHouse" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/negro</item>
+        <item name="android:statusBarColor">@color/negro</item>
+        <item name="android:navigationBarColor">@color/negro</item>
+        <item name="android:colorBackground">@color/negro</item>
+    </style>
+</resources>
