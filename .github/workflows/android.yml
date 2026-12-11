@@ -40,7 +40,9 @@ jobs:
       - run: ls apps/android-admin/app/build/outputs/apk/release/ && cp apps/android-admin/app/build/outputs/apk/release/*.apk DipHouse-Admin.apk
       - uses: actions/upload-artifact@v4
         with: { name: DipHouse-Admin-apk, path: DipHouse-Admin.apk }
-      - name: Publicar en Releases (solo con etiqueta)
-        if: startsWith(github.ref, 'refs/tags/android-v')
+      - name: Publicar en Releases (enlace de descarga público)
         uses: softprops/action-gh-release@v2
-        with: { files: DipHouse-Admin.apk }
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'android-latest' }}
+          name: Dip House Admin (APK)
+          files: DipHouse-Admin.apk
