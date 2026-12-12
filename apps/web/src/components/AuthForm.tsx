@@ -5,7 +5,7 @@ type Mode = 'login' | 'register' | 'forgot' | 'reset';
 const safeNext = (n?: string) => (n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') ? n : '');
 const TITLES: Record<Mode, string> = { login: 'Iniciar sesión', register: 'Crear cuenta', forgot: 'Recuperar contraseña', reset: 'Nueva contraseña' };
 const GOOGLE_ERR: Record<string, string> = {
-  google: 'No se pudo entrar con Google. Intenta de nuevo.', google_cancelled: 'Cancelaste el ingreso con Google.', google_state: 'La sesión con Google venció. Intenta de nuevo.',
+  google: 'No se pudo entrar con Google. Intenta de nuevo.', google_cancelled: 'Cancelaste el ingreso con Google.', google_state: 'La sesión con Google venció. Intenta de nuevo.', google_state_firma: 'La sesión con Google venció (código A). Intenta de nuevo.', google_state_sincookie: 'La sesión con Google venció (código B: el navegador no devolvió la cookie). Intenta de nuevo.', google_state_distinto: 'La sesión con Google venció (código C). Intenta de nuevo.', google_state_sincodigo: 'La sesión con Google venció (código D: Google no envió el código). Intenta de nuevo.',
   google_unverified: 'Tu correo de Google no está verificado.', google_inactive: 'Esta cuenta está desactivada.', google_off: 'El ingreso con Google no está configurado.',
   google_limit: 'Demasiados intentos. Espera unos minutos.', google_staff: 'Ese correo pertenece al personal: entra por el acceso del personal.', google_nostaff: 'No hay una cuenta del personal con ese correo de Google.',
 };

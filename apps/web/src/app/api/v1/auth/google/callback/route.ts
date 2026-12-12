@@ -22,7 +22,9 @@ export async function GET(req: Request) {
   const back = st?.aud === 'staff' ? '/admin/ingresar' : '/ingresar';
   const bail = (code: string) => { const r = NextResponse.redirect(new URL(`${back}?error=${code}`, req.url), 303); r.cookies.set(STATE_COOKIE, '', { path: '/', maxAge: 0 }); return r; };
   if (u.searchParams.get('error')) return bail('google_cancelled');
-  if (!st || u.searchParams.get('state') !== st.state || !u.searchParams.get('code')) return bail('google_state');
+  if (!st) return bail(cookieOf(req, STATE_COOKIE) ? 'google_state_firma' : 'google_state_sincookie');
+  if (u.searchParams.get('state') !== st.state) return bail('google_state_distinto');
+  if (!u.searchParams.get('code')) return bail('google_state_sincodigo');
 
   let p;
   try { p = await finishGoogle(u.searchParams.get('code')!, st); } catch (e) { return bail((e as Error).message === 'google_unverified' ? 'google_unverified' : 'google'); }
