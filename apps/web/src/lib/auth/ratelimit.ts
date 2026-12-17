@@ -36,4 +36,11 @@ function allowMemory(key: string, max: number, windowMs: number) {
  * CLIENT_IP_HEADER permite elegir otra cabecera de confianza (p. ej. cf-connecting-ip detrás de Cloudflare).
  */
 const IP_HEADER = (process.env.CLIENT_IP_HEADER || (process.env.VERCEL ? 'x-real-ip' : 'x-forwarded-for')).toLowerCase();
-export const clientIp = (req: Request) => req.headers.get(IP_HEADER)?.split(',')[0].trim() || req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local';
+/** En Render el proxy AGREGA la IP real al final de X-Forwarded-For (lo anterior lo puede escribir el visitante): se usa la última. */
+const ON_RENDER = !!process.env.RENDER;
+export const clientIp = (req: Request) => {
+  const direct = req.headers.get(IP_HEADER)?.split(',')[0].trim();
+  if (direct && IP_HEADER !== 'x-forwarded-for') return direct;
+  const xff = req.headers.get('x-forwarded-for')?.split(',').map(x => x.trim()).filter(Boolean) ?? [];
+  return (ON_RENDER ? xff[xff.length - 1] : xff[0]) || 'local';
+};
