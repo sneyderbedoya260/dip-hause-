@@ -6,6 +6,7 @@ import { appointments, evidence, washExtras, washes } from '@/db/schema';
 import { getAuth, requireRole } from '@/lib/auth/guard';
 import { availability } from '@/lib/availability';
 import { fail, handle, ok } from '@/lib/http';
+import { depositFor, notAbandoned, onlineDepositRequired } from '@/lib/payments';
 
 export const dynamic = 'force-dynamic';
 const code = () => 'DH-' + Math.random().toString(36).slice(2, 7).toUpperCase();
@@ -27,7 +28,8 @@ export const POST = (req: Request) => handle(async () => {
   const extras = JSON.stringify(chosen.map(x => ({ name: x.name, priceCop: x.priceCop, durationMin: x.durationMin })));
   const auth = await getAuth(req); // si es un cliente con sesión, la cita queda en su cuenta
   const userId = auth?.user.role === 'customer' ? auth.user.id : undefined;
-  const [a] = await db.insert(appointments).values({ ...rest, userId, privacyAcceptedAt: new Date(), washId, washName: w.name, extras, priceCop, durationMin, code: code() }).returning();
+  const online = onlineDepositRequired(); // con Mercado Pago configurado el anticipo es obligatorio: no se admite «pagar al final»
+  const [a] = await db.insert(appointments).values({ ...rest, paymentMethod: online ? 'mercadopago' : rest.paymentMethod, depositCop: online ? depositFor(priceCop) : 0, userId, privacyAcceptedAt: new Date(), washId, washName: w.name, extras, priceCop, durationMin, code: code() }).returning();
   await db.update(evidence).set({ appointmentId: a.id }).where(inArray(evidence.id, evIds));
   return ok({ ...a, evidence: evIds.length }, 201);
 });
@@ -42,7 +44,7 @@ export const GET = (req: Request) => handle(async () => {
   const q = new URL(req.url).searchParams;
   const mine = a.user.role === 'employee' ? eq(appointments.assignedTo, a.user.id) : undefined;
   if (q.get('counts')) {
-    const rows = await db.select({ status: appointments.status, n: count() }).from(appointments).where(mine).groupBy(appointments.status);
+    const rows = await db.select({ status: appointments.status, n: count() }).from(appointments).where(and(mine, notAbandoned)).groupBy(appointments.status);
     return ok(Object.fromEntries(rows.map(r => [r.status, r.n])));
   }
   const status = AppointmentStatus.safeParse(q.get('status')).data;
@@ -50,7 +52,7 @@ export const GET = (req: Request) => handle(async () => {
   const limit = Math.min(3000, Math.max(1, +(q.get('limit') ?? 300) || 300));
   const upcoming = status === 'pendiente' || status === 'confirmada' || !!(from && to);
   const rows = await db.select().from(appointments)
-    .where(and(mine, status ? eq(appointments.status, status) : undefined, from ? gte(appointments.date, from) : undefined, to ? lte(appointments.date, to) : undefined))
+    .where(and(mine, notAbandoned, status ? eq(appointments.status, status) : undefined, from ? gte(appointments.date, from) : undefined, to ? lte(appointments.date, to) : undefined))
     .orderBy(...(upcoming ? [asc(appointments.date), asc(appointments.time)] : [desc(appointments.date), desc(appointments.time)])).limit(limit + 1);
   const more = rows.length > limit, out = rows.slice(0, limit);
   // Evidencias de estas citas en UNA consulta, agrupadas con un Map (antes: un filtro por cada cita)

@@ -2,7 +2,7 @@ import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { appointments, notifications, users } from '@/db/schema';
 import { addDays, nowInTz } from './availability';
-import { customerReminder, staffDigest, type Appt } from './emails';
+import { customerReminder, depositReceipt, staffDigest, type Appt } from './emails';
 import { sendMail } from './mailer';
 
 const EMP_HOUR = () => +(process.env.EMPLOYEE_DIGEST_HOUR || 6);
@@ -21,6 +21,13 @@ async function deliver(id: string, mail: Parameters<typeof sendMail>[0]) {
   catch (e) { await db.update(notifications).set({ status: 'failed', lastError: String((e as Error).message).slice(0, 300), updatedAt: new Date() }).where(eq(notifications.id, id)); return false; }
 }
 const toAppt = (a: typeof appointments.$inferSelect): Appt => ({ code: a.code, washName: a.washName, extras: a.extras, date: a.date, time: a.time, address: a.address, refs: a.refs, customerName: a.customerName, phone: a.phone, vehicle: a.vehicle, plate: a.plate, notes: a.notes });
+
+/** Comprobante del anticipo (una sola vez por cita, aunque Mercado Pago repita el aviso). */
+export async function sendDepositReceipt(a: typeof appointments.$inferSelect) {
+  if (process.env.NOTIFY_ENABLED !== 'true') return;
+  const id = await claim(`dep:${a.id}`, { kind: 'deposit_receipt', toEmail: a.email, appointmentId: a.id });
+  if (id) await deliver(id, { to: a.email, ...depositReceipt(toAppt(a), a.paidCop, a.priceCop) });
+}
 
 /**
  * Se ejecuta cada minuto. Es idempotente: se puede llamar las veces que sea.

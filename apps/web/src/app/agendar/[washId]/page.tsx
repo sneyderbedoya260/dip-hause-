@@ -19,12 +19,14 @@ export default function Agendar() {
   const [date, setDate] = useState(''); const [time, setTime] = useState('');
   const [f, setF] = useState(empty); const [method, setMethod] = useState<'mercadopago' | 'cash'>('mercadopago');
   const [accept, setAccept] = useState(false);
+  const [dep, setDep] = useState<{ depositRequired: boolean; depositPercent: number }>({ depositRequired: false, depositPercent: 50 });
   const [ev, setEv] = useState<Ev[]>([]); const [jobs, setJobs] = useState<Job[]>([]);
   const [noPrev, setNoPrev] = useState<string[]>([]); // HEIC y otros formatos sin vista previa en este navegador
   const uploading = jobs.some(j => j.p < 1 && !j.err);
   const patch = (key: string, v: Partial<Job>) => setJobs(js => js.map(j => (j.key === key ? { ...j, ...v } : j)));
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [done, setDone] = useState<string | null>(null);
 
+  useEffect(() => { fetch('/api/v1/payments/config').then(r => r.json()).then(setDep).catch(() => {}); }, []);
   useEffect(() => {
     fetch(`/api/v1/washes/${washId}`).then(r => r.json()).then(setWash);
   }, [washId]);
@@ -33,6 +35,7 @@ export default function Agendar() {
   }, [washId, picked]);
   const chosen = wash?.extras.filter(x => picked.includes(x.id)) ?? [];
   const total = (wash?.priceCop ?? 0) + chosen.reduce((a, x) => a + x.priceCop, 0);
+  const deposit = dep.depositRequired ? Math.min(total, Math.max(1000, Math.round(total * dep.depositPercent / 100 / 100) * 100)) : 0;
   const minutes = (wash?.durationMin ?? 0) + chosen.reduce((a, x) => a + x.durationMin, 0);
   const toggle = (id: string) => setPicked(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
   const set = (k: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
@@ -66,10 +69,11 @@ export default function Agendar() {
       const r = await fetch('/api/v1/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ washId, date, time, paymentMethod: method, extraIds: picked, evidenceIds: ev.map(x => x.id), acceptPrivacy: true, ...f }) });
       const a = await r.json();
       if (!r.ok) throw new Error(a.error);
-      if (method === 'mercadopago') {
+      if (a.paymentMethod === 'mercadopago') {
         const p = await fetch('/api/v1/payments/preference', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appointmentId: a.id }) });
         const pj = await p.json();
         if (p.ok && pj.init_point) { window.location.href = pj.init_point; return; }
+        if (dep.depositRequired) throw new Error(pj.error || 'No se pudo abrir el pago. Intenta de nuevo.');
       }
       setDone(a.code);
     } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
@@ -104,14 +108,16 @@ export default function Agendar() {
             <button type="button" onClick={() => setEv(ev.filter(y => y.id !== x.id))} aria-label={`Quitar ${x.name}`}>✕</button></div>))}</div>
           <p className="note">{ev.length} archivo(s) adjunto(s)</p></>}</div>
       <label className="f">Notas (opcional)<textarea rows={2} value={f.notes} onChange={set('notes')} /></label>
-      <label className="f">Método de pago
-        <select value={method} onChange={e => setMethod(e.target.value as 'mercadopago' | 'cash')}>
-          <option value="mercadopago">Pagar en línea con Mercado Pago</option><option value="cash">Pagar al finalizar el servicio</option>
-        </select></label>
+      {dep.depositRequired
+        ? <div className="f"><span style={{ fontWeight: 600, fontSize: 14 }}>Pago</span><p className="note" style={{ margin: '2px 0 0' }}>Para reservar pagas un anticipo del {dep.depositPercent} % ({formatCop(deposit)}) con Mercado Pago. El saldo ({formatCop(total - deposit)}) lo pagas el día del servicio.</p></div>
+        : <label className="f">Método de pago
+          <select value={method} onChange={e => setMethod(e.target.value as 'mercadopago' | 'cash')}>
+            <option value="mercadopago">Pagar en línea con Mercado Pago</option><option value="cash">Pagar al finalizar el servicio</option>
+          </select></label>}
       <label className="f" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontWeight: 400 }}><input type="checkbox" checked={accept} onChange={e => setAccept(e.target.checked)} style={{ width: 20, minHeight: 20, marginTop: 3 }} /><span>He leído y acepto la <a href="/privacidad" target="_blank" rel="noopener" style={{ color: 'var(--blue)' }}>política de privacidad</a> y los <a href="/terminos" target="_blank" rel="noopener" style={{ color: 'var(--blue)' }}>términos</a>, incluido el uso de las evidencias del vehículo.</span></label>
       {err && <p className="err" role="alert">{err}</p>}
-      <p className="note">El administrador debe confirmar tu cita. Tu horario queda reservado mientras tanto.</p>
-      <button className={`btn${busy ? ' loading' : ''}`} disabled={uploading} style={{ width: '100%', marginTop: 12 }} onClick={submit}>{method === 'mercadopago' ? `Pagar ${formatCop(total)}` : 'Enviar solicitud'}</button>
+      <p className="note">{dep.depositRequired ? 'Tu reserva queda registrada cuando se acredita el anticipo. El administrador la confirmará después.' : 'El administrador debe confirmar tu cita. Tu horario queda reservado mientras tanto.'}</p>
+      <button className={`btn${busy ? ' loading' : ''}`} disabled={uploading} style={{ width: '100%', marginTop: 12 }} onClick={submit}>{dep.depositRequired ? `Pagar anticipo ${formatCop(deposit)}` : method === 'mercadopago' ? `Pagar ${formatCop(total)}` : 'Enviar solicitud'}</button>
     </main>
   );
 }

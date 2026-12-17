@@ -36,7 +36,8 @@ export const appointments = pgTable('appointments', {
   address: text('address').notNull(), refs: text('refs').notNull().default(''), notes: text('notes').notNull().default(''),
   status: text('status', { enum: ['pendiente', 'confirmada', 'completada', 'cancelada'] }).notNull().default('pendiente'),
   paymentMethod: text('payment_method', { enum: ['mercadopago', 'cash'] }).notNull(),
-  paymentStatus: text('payment_status', { enum: ['por_pagar', 'pagado'] }).notNull().default('por_pagar'),
+  paymentStatus: text('payment_status', { enum: ['por_pagar', 'anticipo', 'pagado'] }).notNull().default('por_pagar'), // anticipo = ya pagó el adelanto; falta el saldo
+  depositCop: integer('deposit_cop').notNull().default(0), paidCop: integer('paid_cop').notNull().default(0), // anticipo exigido y dinero realmente recibido
   mpPreferenceId: text('mp_preference_id'), mpPaymentId: text('mp_payment_id'), createdAt: createdAt(),
 }, t => [
   index('appointments_date_idx').on(t.date, t.time), // disponibilidad, calendario, reportes

@@ -38,3 +38,14 @@ export function verifyEmail(name: string, link: string) {
     text: `Hola ${name},\n\nConfirma tu correo para proteger tu cuenta y ver tus citas y pedidos:\n${link}\n\nEl enlace vale 24 horas. Si no creaste la cuenta, ignora este correo.`,
     html: shell('Confirma tu correo', `<p>Hola ${esc(name)},</p><p>Confirma tu correo para proteger tu cuenta y ver tus citas y pedidos.</p>${btn(link, 'Confirmar correo')}<p style="color:#a3a3a3;font-size:13px">El enlace vale 24 horas. Si no creaste la cuenta, ignora este correo.</p>`) };
 }
+
+const cop = (n: number) => '$' + Math.round(n).toLocaleString('es-CO');
+/** Comprobante al cliente cuando se acredita el anticipo. */
+export function depositReceipt(a: Appt, paid: number, price: number) {
+  const ex = extrasOf(a), left = Math.max(0, price - paid);
+  const rows: [string, string][] = [['Servicio', a.washName + (ex ? ` + ${ex}` : '')], ['Fecha', fmtDate(a.date)], ['Hora', a.time], ['Dirección', a.address + (a.refs ? ` (${a.refs})` : '')], ['Valor total', cop(price)], ['Anticipo recibido', cop(paid)], ['Saldo a pagar el día del servicio', cop(left)], ['Código', a.code]];
+  const note = 'Recibimos tu anticipo. Tu horario está apartado y el administrador confirmará tu cita muy pronto; te avisaremos.';
+  return { subject: `Anticipo recibido · cita ${a.code}`,
+    text: `Hola ${a.customerName},\n\n${note}\n\n${rows.map(r => `${r[0]}: ${r[1]}`).join('\n')}\n${phone() ? `\nDudas: ${phone()}` : ''}`,
+    html: shell('Anticipo recibido', `<p>Hola ${esc(a.customerName)},</p><p>${esc(note)}</p><table style="width:100%;border-collapse:collapse">${rows.map(r => `<tr><td style="padding:6px 0;color:#a3a3a3">${r[0]}</td><td style="padding:6px 0;text-align:right"><b>${esc(r[1])}</b></td></tr>`).join('')}</table>`) };
+}

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { appointments, orderItems, orders } from '@/db/schema';
 import { fail, handle, ok } from '@/lib/http';
+import { depositFor, onlineDepositRequired } from '@/lib/payments';
 
 const Body = z.object({ appointmentId: z.string().optional(), orderId: z.string().optional() }).refine(d => !!d.appointmentId !== !!d.orderId, { message: 'Indica appointmentId u orderId' });
 
@@ -18,9 +19,11 @@ export const POST = (req: Request) => handle(async () => {
   if (b.appointmentId) {
     const [a] = await db.select().from(appointments).where(eq(appointments.id, b.appointmentId));
     if (!a) return fail('Cita no encontrada', 404);
-    if (a.paymentStatus === 'pagado') return fail('Esta cita ya está pagada');
+    if (a.paymentStatus !== 'por_pagar') return fail('Esta cita ya tiene su pago registrado');
+    const due = onlineDepositRequired() ? depositFor(a.priceCop) : a.priceCop;
     ref = `appt:${a.id}`; payer = { name: a.customerName, email: a.email };
-    items = [{ id: a.washId, title: `${a.washName} · ${a.date} ${a.time}`, quantity: 1, unit_price: a.priceCop, currency_id: 'COP' }];
+    items = [{ id: a.washId, title: `${due < a.priceCop ? 'Anticipo · ' : ''}${a.washName} · ${a.date} ${a.time}`, quantity: 1, unit_price: due, currency_id: 'COP' }];
+    if (due !== a.depositCop && due < a.priceCop) await db.update(appointments).set({ depositCop: due }).where(eq(appointments.id, a.id));
   } else {
     const [o] = await db.select().from(orders).where(eq(orders.id, b.orderId!));
     if (!o) return fail('Pedido no encontrado', 404);

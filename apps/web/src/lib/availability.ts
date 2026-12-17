@@ -1,4 +1,4 @@
-import { and, gte, inArray, lte, eq } from 'drizzle-orm';
+import { and, gte, inArray, lte, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { appointments, settings } from '@/db/schema';
 import { cached, invalidate } from './cache';
@@ -25,7 +25,9 @@ export async function availability(durationMin: number, from: string, days: numb
   const cfg = await getSettings();
   const to = addDays(from, days);
   // Solo las 3 columnas necesarias (no direcciones, notas, etc.): mucho menos que leer y transferir
-  const rows = await db.select({ date: appointments.date, time: appointments.time, durationMin: appointments.durationMin }).from(appointments).where(and(gte(appointments.date, from), lte(appointments.date, to), inArray(appointments.status, ['pendiente', 'confirmada'])));
+  const rows = await db.select({ date: appointments.date, time: appointments.time, durationMin: appointments.durationMin }).from(appointments).where(and(gte(appointments.date, from), lte(appointments.date, to), inArray(appointments.status, ['pendiente', 'confirmada']),
+    // una reserva sin anticipo pagado solo aparta el horario 30 min
+    sql`NOT (${appointments.paymentMethod} = 'mercadopago' AND ${appointments.paymentStatus} = 'por_pagar' AND ${appointments.createdAt} < now() - interval '30 minutes')`));
   const busy: Record<string, Set<number>> = {};
   for (const a of rows) { const s = (busy[a.date] ??= new Set()); const h = +a.time.slice(0, 2); for (let i = 0; i < hoursNeeded(a.durationMin); i++) s.add(h + i); }
   const now = nowInTz(), n = hoursNeeded(durationMin), out: Record<string, string[]> = {};

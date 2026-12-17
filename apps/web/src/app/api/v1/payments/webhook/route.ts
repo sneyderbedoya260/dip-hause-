@@ -1,7 +1,8 @@
 import { MercadoPagoConfig, Payment } from 'mercadopago';
 import { fail, handle, ok } from '@/lib/http';
 import { verifyMpSignature } from '@/lib/mp';
-import { markAppointmentPaid, markOrderPaid } from '@/lib/payments';
+import { markAppointmentDeposit, markOrderPaid } from '@/lib/payments';
+import { sendDepositReceipt } from '@/lib/notifications';
 
 /** Webhook de Mercado Pago. Nunca confiamos en el cuerpo: consultamos el pago directamente a MP. */
 export const POST = (req: Request) => handle(async () => {
@@ -13,7 +14,7 @@ export const POST = (req: Request) => handle(async () => {
   const ref = pay.external_reference ?? '';
   if (pay.status === 'approved' && ref) {
     if (ref.startsWith('order:')) await markOrderPaid(ref.slice(6), String(pay.id));
-    else await markAppointmentPaid(ref.replace(/^appt:/, ''), String(pay.id)); // sin prefijo = citas antiguas
+    else { const a = await markAppointmentDeposit(ref.replace(/^appt:/, ''), String(pay.id), Number(pay.transaction_amount ?? 0)); if (a) await sendDepositReceipt(a).catch(e => console.error('[comprobante]', e)); } // sin prefijo = citas antiguas
   }
   return ok({ received: true });
 });

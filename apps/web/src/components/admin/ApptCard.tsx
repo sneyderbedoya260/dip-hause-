@@ -26,12 +26,12 @@ export default function ApptCard({ a, admin, team, onPatch, showDay }: { a: Appt
       <span>{a.customerName} · <a href={`tel:${a.phone}`} style={{ color: 'var(--blue)' }}>{a.phone}</a></span>
       <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.address)}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--blue)' }}>{a.address}</a>
       {a.refs && <span className="note">{a.refs}</span>}
-      <span className="note">{a.vehicle} · {a.plate} · {formatCop(a.priceCop)} · {a.paymentStatus === 'pagado' ? 'pagado' : 'por pagar'} · {a.code}</span>
+      <span className="note">{a.vehicle} · {a.plate} · {formatCop(a.priceCop)} · {a.paymentStatus === 'pagado' ? 'pagado' : a.paymentStatus === 'anticipo' ? `anticipo ${formatCop(a.paidCop ?? 0)} recibido · saldo ${formatCop(a.priceCop - (a.paidCop ?? 0))}` : 'por pagar'} · {a.code}</span>
       {a.notes && <span className="note">Notas: {a.notes}</span>}
       <div><span className="note">Evidencias del vehículo ({a.evidence?.length ?? 0})</span>
         {a.evidence && a.evidence.length > 0 ? <div className="mgrid" style={{ gridTemplateColumns: 'repeat(4,1fr)' }}>{a.evidence.map(e => (
           <EvThumb key={e.id} id={e.id} kind={e.kind} />))}</div> : <span className="note" style={{ display: 'block' }}>{a.evidencePurged ? 'Eliminadas por la política de retención' : 'Sin evidencias'}</span>}</div>
-      {admin && a.paymentStatus !== 'pagado' && a.status !== 'cancelada' && <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => onPatch(a.id, { markPaid: true })}>Registrar pago recibido</button>}
+      {admin && a.paymentStatus !== 'pagado' && a.status !== 'cancelada' && <button className="btn sm ghost" style={{ alignSelf: 'flex-start' }} onClick={() => onPatch(a.id, { markPaid: true })}>{a.paymentStatus === 'anticipo' ? `Registrar saldo recibido (${formatCop(a.priceCop - (a.paidCop ?? 0))})` : 'Registrar pago recibido'}</button>}
       {admin && a.status !== 'cancelada' && <label className="f">Empleado asignado<select value={a.assignedTo ?? ''} onChange={e => onPatch(a.id, { assignedTo: e.target.value || null })}><option value="">Sin asignar</option>{team.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
       {acts.length > 0 && <div className="row" style={{ marginTop: 8, justifyContent: 'flex-start', flexWrap: 'wrap' }}>{acts}</div>}
     </div></article>

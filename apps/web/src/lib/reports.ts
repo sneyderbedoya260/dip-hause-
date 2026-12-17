@@ -1,4 +1,5 @@
 import { and, count, gte, inArray, lt, lte, sql, sum } from 'drizzle-orm';
+import { notAbandoned } from './payments';
 import { db } from '@/db';
 import { appointments, orderItems, orders } from '@/db/schema';
 import { addDaysStr, dayKey as rawDayKey, daysBetween, mondayOf, timeKey as rawTimeKey, zonedStart } from './tz';
@@ -40,17 +41,17 @@ export async function buildReport(from: string, to: string, opts: { detail?: boo
   const days = daysBetween(from, to) + 1;
   const start = zonedStart(from), end = zonedStart(addDaysStr(to, 1));
   // Solo las columnas que el reporte usa (no notas, vehículo, ids de Mercado Pago, etc.)
-  const A = { id: appointments.id, code: appointments.code, washName: appointments.washName, priceCop: appointments.priceCop, paidAt: appointments.paidAt, status: appointments.status, paymentStatus: appointments.paymentStatus, paymentMethod: appointments.paymentMethod, customerName: appointments.customerName, date: appointments.date, time: appointments.time };
+  const A = { id: appointments.id, code: appointments.code, washName: appointments.washName, priceCop: appointments.priceCop, paidCop: appointments.paidCop, paidAt: appointments.paidAt, status: appointments.status, paymentStatus: appointments.paymentStatus, paymentMethod: appointments.paymentMethod, customerName: appointments.customerName, date: appointments.date, time: appointments.time };
   const AD = { ...A, phone: appointments.phone, address: appointments.address, assignedTo: appointments.assignedTo };
   const O = { id: orders.id, code: orders.code, totalCop: orders.totalCop, paidAt: orders.paidAt, createdAt: orders.createdAt, status: orders.status, paymentStatus: orders.paymentStatus, paymentMethod: orders.paymentMethod, customerName: orders.customerName, phone: orders.phone, delivery: orders.delivery, address: orders.address };
   const [paidA, paidO, madeO, appts] = await Promise.all([
-    db.select(A).from(appointments).where(and(eqPaid(appointments.paymentStatus), gte(appointments.paidAt, start), lt(appointments.paidAt, end))),
+    db.select(A).from(appointments).where(and(inArray(appointments.paymentStatus, ['pagado', 'anticipo']), gte(appointments.paidAt, start), lt(appointments.paidAt, end))),
     db.select(O).from(orders).where(and(eqPaid(orders.paymentStatus), gte(orders.paidAt, start), lt(orders.paidAt, end))),
     db.select(O).from(orders).where(and(gte(orders.createdAt, start), lt(orders.createdAt, end))),
-    db.select(AD).from(appointments).where(and(gte(appointments.date, from), lte(appointments.date, to))),
+    db.select(AD).from(appointments).where(and(notAbandoned, gte(appointments.date, from), lte(appointments.date, to))),
   ]);
   const incA = paidA.filter(a => a.status !== 'cancelada'), incO = paidO.filter(o => o.status !== 'cancelado');
-  const refundable = paidA.filter(a => a.status === 'cancelada').reduce((s, a) => s + a.priceCop, 0) + paidO.filter(o => o.status === 'cancelado').reduce((s, o) => s + o.totalCop, 0);
+  const refundable = paidA.filter(a => a.status === 'cancelada').reduce((s, a) => s + a.paidCop, 0) + paidO.filter(o => o.status === 'cancelado').reduce((s, o) => s + o.totalCop, 0);
   const liveAppts = appts.filter(a => a.status !== 'cancelada'), liveOrders = madeO.filter(o => o.status !== 'cancelado');
 
   const ids = [...new Set([...incO, ...madeO].map(o => o.id))];
@@ -64,7 +65,7 @@ export async function buildReport(from: string, to: string, opts: { detail?: boo
   const daily = new Map<string, DailyRow>();
   for (let i = 0; i < days; i++) { const d = addDaysStr(from, i); daily.set(d, { date: d, income: 0, incomeAppts: 0, incomeOrders: 0, payments: 0, appts: 0, apptsDone: 0, ordersMade: 0, ordersValue: 0 }); }
   const row = (d: string) => daily.get(d);
-  for (const a of incA) { const r = row(dayKey(a.paidAt!)); if (r) { r.income += a.priceCop; r.incomeAppts += a.priceCop; r.payments++; } }
+  for (const a of incA) { const r = row(dayKey(a.paidAt!)); if (r) { r.income += a.paidCop; r.incomeAppts += a.paidCop; r.payments++; } }
   for (const o of incO) { const r = row(dayKey(o.paidAt!)); if (r) { r.income += o.totalCop; r.incomeOrders += o.totalCop; r.payments++; } }
   for (const a of liveAppts) { const r = row(a.date); if (r) { r.appts++; if (a.status === 'completada') r.apptsDone++; } }
   for (const o of liveOrders) { const r = row(dayKey(o.createdAt)); if (r) { r.ordersMade++; r.ordersValue += o.totalCop; } }
@@ -78,13 +79,13 @@ export async function buildReport(from: string, to: string, opts: { detail?: boo
 
   const sum = (m: Map<string, { count: number; income: number }>, k: string, v: number) => { const x = m.get(k) ?? { count: 0, income: 0 }; x.count++; x.income += v; m.set(k, x); };
   const methods = new Map<string, { count: number; income: number }>(), services = new Map<string, { count: number; income: number }>(), prods = new Map<string, { qty: number; income: number }>();
-  for (const a of incA) { sum(methods, METHOD_LABEL[a.paymentMethod] ?? a.paymentMethod, a.priceCop); sum(services, a.washName, a.priceCop); }
+  for (const a of incA) { sum(methods, METHOD_LABEL[a.paymentMethod] ?? a.paymentMethod, a.paidCop); sum(services, a.washName, a.paidCop); }
   for (const o of incO) { sum(methods, METHOD_LABEL[o.paymentMethod] ?? o.paymentMethod, o.totalCop); for (const i of itemsOf(o.id)) { const x = prods.get(i.name) ?? { qty: 0, income: 0 }; x.qty += i.qty; x.income += i.qty * i.priceCop; prods.set(i.name, x); } }
 
-  const income = incA.reduce((s, a) => s + a.priceCop, 0) + incO.reduce((s, o) => s + o.totalCop, 0);
+  const income = incA.reduce((s, a) => s + a.paidCop, 0) + incO.reduce((s, o) => s + o.totalCop, 0);
   const payments = incA.length + incO.length;
   const payRows: PaymentRow[] = !detail ? [] : [
-    ...incA.map(a => ({ when: stamp(a.paidAt!), kind: 'Cita' as const, code: a.code, customer: a.customerName, concept: a.washName, method: METHOD_LABEL[a.paymentMethod] ?? a.paymentMethod, amount: a.priceCop })),
+    ...incA.map(a => ({ when: stamp(a.paidAt!), kind: 'Cita' as const, code: a.code, customer: a.customerName, concept: a.washName, method: METHOD_LABEL[a.paymentMethod] ?? a.paymentMethod, amount: a.paidCop })),
     ...incO.map(o => ({ when: stamp(o.paidAt!), kind: 'Pedido' as const, code: o.code, customer: o.customerName, concept: itemsText(o.id), method: METHOD_LABEL[o.paymentMethod] ?? o.paymentMethod, amount: o.totalCop })),
   ].sort((a, b) => a.when.localeCompare(b.when));
 
@@ -94,7 +95,7 @@ export async function buildReport(from: string, to: string, opts: { detail?: boo
       income, incomeAppts: dailyRows.reduce((s, r) => s + r.incomeAppts, 0), incomeOrders: dailyRows.reduce((s, r) => s + r.incomeOrders, 0), payments, avgTicket: payments ? Math.round(income / payments) : 0,
       ordersMade: liveOrders.length, ordersValue: liveOrders.reduce((s, o) => s + o.totalCop, 0), ordersDelivered: liveOrders.filter(o => o.status === 'entregado').length,
       appts: liveAppts.length, apptsDone: liveAppts.filter(a => a.status === 'completada').length, apptsCancelled: appts.length - liveAppts.length,
-      receivable: liveAppts.filter(a => a.paymentStatus !== 'pagado').reduce((s, a) => s + a.priceCop, 0) + liveOrders.filter(o => o.paymentStatus !== 'pagado').reduce((s, o) => s + o.totalCop, 0), refundable,
+      receivable: liveAppts.filter(a => a.paymentStatus !== 'pagado').reduce((s, a) => s + a.priceCop - a.paidCop, 0) + liveOrders.filter(o => o.paymentStatus !== 'pagado').reduce((s, o) => s + o.totalCop, 0), refundable,
     },
     series: [...buckets.values()], daily: dailyRows,
     byMethod: [...methods].map(([label, v]) => ({ label, ...v })).sort((a, b) => b.income - a.income),
@@ -124,16 +125,16 @@ export async function buildSummary(from: string, to: string): Promise<Report> {
   const dayOf = (col: unknown) => sql<string>`to_char(${col} at time zone ${TZ}, 'YYYY-MM-DD')`;
   const [payA, payO, made, ap, prods] = await Promise.all([
     // Pagos de citas recibidos en el periodo, por día de pago / método / servicio / si la cita se canceló
-    db.select({ d: dayOf(appointments.paidAt), m: appointments.paymentMethod, s: appointments.washName, canc: sql<boolean>`${appointments.status} = 'cancelada'`, n: count(), v: sum(appointments.priceCop) })
-      .from(appointments).where(and(eqPaid(appointments.paymentStatus), gte(appointments.paidAt, start), lt(appointments.paidAt, end))).groupBy(sql`1, 2, 3, 4`),
+    db.select({ d: dayOf(appointments.paidAt), m: appointments.paymentMethod, s: appointments.washName, canc: sql<boolean>`${appointments.status} = 'cancelada'`, n: count(), v: sum(appointments.paidCop) })
+      .from(appointments).where(and(inArray(appointments.paymentStatus, ['pagado', 'anticipo']), gte(appointments.paidAt, start), lt(appointments.paidAt, end))).groupBy(sql`1, 2, 3, 4`),
     db.select({ d: dayOf(orders.paidAt), m: orders.paymentMethod, canc: sql<boolean>`${orders.status} = 'cancelado'`, n: count(), v: sum(orders.totalCop) })
       .from(orders).where(and(eqPaid(orders.paymentStatus), gte(orders.paidAt, start), lt(orders.paidAt, end))).groupBy(sql`1, 2, 3`),
     // Pedidos hechos en el periodo (por día de creación)
     db.select({ d: dayOf(orders.createdAt), st: orders.status, paid: sql<boolean>`${orders.paymentStatus} = 'pagado'`, n: count(), v: sum(orders.totalCop) })
       .from(orders).where(and(gte(orders.createdAt, start), lt(orders.createdAt, end))).groupBy(sql`1, 2, 3`),
     // Citas del periodo (por fecha del servicio)
-    db.select({ d: appointments.date, st: appointments.status, paid: sql<boolean>`${appointments.paymentStatus} = 'pagado'`, n: count(), v: sum(appointments.priceCop) })
-      .from(appointments).where(and(gte(appointments.date, from), lte(appointments.date, to))).groupBy(sql`1, 2, 3`),
+    db.select({ d: appointments.date, st: appointments.status, paid: sql<boolean>`${appointments.paymentStatus} = 'pagado'`, n: count(), v: sql<string>`sum(${appointments.priceCop} - ${appointments.paidCop})` })
+      .from(appointments).where(and(notAbandoned, gte(appointments.date, from), lte(appointments.date, to))).groupBy(sql`1, 2, 3`),
     // Productos vendidos (pedidos pagados en el periodo y no cancelados)
     db.select({ name: orderItems.name, qty: sum(orderItems.qty), income: sql<string>`sum(${orderItems.qty} * ${orderItems.priceCop})` })
       .from(orderItems).innerJoin(orders, eq(orders.id, orderItems.orderId))
