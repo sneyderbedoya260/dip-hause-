@@ -1,5 +1,5 @@
 'use client';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset';
 const safeNext = (n?: string) => (n && n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\') ? n : '');
@@ -13,6 +13,8 @@ const GoogleLogo = () => <svg width='18' height='18' viewBox='0 0 48 48' aria-hi
 
 export default function AuthForm({ mode, audience, token, next, google, error, mfaCookie }: { mode: Mode; audience: 'customer' | 'staff'; token?: string; next?: string; google?: boolean; error?: string; mfaCookie?: boolean }) {
   const staff = audience === 'staff';
+  const [inApp, setInApp] = useState(false); // la app Android de admin no usa Google (Google bloquea el login en WebView)
+  useEffect(() => { setInApp(/DipHouseAdmin\//.test(navigator.userAgent)); }, []);
   const base = staff ? '/admin' : '';
   const [f, setF] = useState({ name: '', phone: '', email: '', password: '', confirm: '', code: '' });
   const [accept, setAccept] = useState(false); const [mfa, setMfa] = useState<string | null>(mfaCookie ? '' : null); // '' = el token viene en una cookie (Google)
@@ -57,7 +59,7 @@ export default function AuthForm({ mode, audience, token, next, google, error, m
         {err && <p className="err" role="alert">{err}</p>}
         {msg && <p role="status" style={{ color: '#4ADE9A', fontWeight: 600 }}>{msg}</p>}
         <button className={`btn${busy ? ' loading' : ''}`} type="submit" style={{ marginTop: 14 }}>{mfa !== null ? 'Verificar' : TITLES[mode]}</button>
-        {google && mfa === null && (mode === 'login' || mode === 'register') && <>
+        {google && !inApp && mfa === null && (mode === 'login' || mode === 'register') && <>
           <div className="or"><span>o</span></div>
           <a className="btn gbtn" href={`/api/v1/auth/google?aud=${audience}${safeNext(next) ? `&next=${encodeURIComponent(safeNext(next))}` : ''}`} onClick={e => e.currentTarget.classList.add('loading')}><GoogleLogo /> Continuar con Google</a>
           {!staff && <p className="note" style={{ textAlign: 'center', margin: 0 }}>Al continuar con Google aceptas la <a href="/privacidad" target="_blank" rel="noopener" style={{ color: 'var(--blue)' }}>política de privacidad</a>.</p>}
