@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 
 // Dirección del panel. Se puede cambiar al compilar:  gradle assembleRelease -PBASE_URL=https://otro-dominio.com
-def baseUrl = (project.findProperty('BASE_URL') ?: 'https://dip-house.vercel.app').toString().replaceAll('/+$', '')
+def baseUrl = (project.findProperty('BASE_URL') ?: 'https://diphouse.com.co').toString().replaceAll('/+$', '')
 def appVersionName = (project.findProperty('APP_VERSION') ?: '1.0.0').toString()
 def appVersionCode = (project.findProperty('APP_VERSION_CODE') ?: '1').toString().toInteger()
 

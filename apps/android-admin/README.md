@@ -1,6 +1,6 @@
 # Dip House Admin (APK de Android)
 
-App ligera (WebView nativo, sin librerías) que abre **solo** el panel `/admin` de https://dip-house.vercel.app
+App ligera (WebView nativo, sin librerías) que abre **solo** el panel `/admin` de https://diphouse.com.co
 y **solo permite entrar a administradores**: la app se identifica con el User-Agent `DipHouseAdmin/x.y` y el
 servidor (`apps/web/src/lib/auth/login.ts` y `guard.ts`) rechaza ahí a empleados y clientes con el mismo mensaje genérico.
 
