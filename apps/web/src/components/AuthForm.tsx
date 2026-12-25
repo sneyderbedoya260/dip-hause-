@@ -34,7 +34,7 @@ export default function AuthForm({ mode, audience, token, next, google, error, m
       const d = await call(url, body);
       if (mode === 'login' && d.mfa) { setMfa(d.mfaToken); return; }
       if (mode === 'login' || mode === 'register') { window.location.href = staff ? '/admin' : safeNext(next) || '/mi-cuenta'; return; }
-      setMsg(mode === 'forgot' ? d.message : 'Contraseña actualizada. Ya puedes iniciar sesión.');
+      setMsg(mode === 'forgot' ? d.message + (d.message ? ' Si no llega, revisa tu carpeta de spam.' : '') : 'Contraseña actualizada. Ya puedes iniciar sesión.');
     } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   }
   const pw = (label: string, k: 'password' | 'confirm', auto: string) => <label className="f">{label}<input type="password" required autoComplete={auto} minLength={staff ? 12 : 10} value={f[k]} onChange={set(k)} /></label>;
@@ -54,7 +54,7 @@ export default function AuthForm({ mode, audience, token, next, google, error, m
           {mode === 'login' && pw('Contraseña', 'password', 'current-password')}
           {(mode === 'register' || mode === 'reset') && <>{pw('Contraseña nueva', 'password', 'new-password')}{pw('Repite la contraseña', 'confirm', 'new-password')}<p className="note">Mínimo {staff ? 12 : 10} caracteres. Evita claves comunes o tu correo.</p></>}
           {mode === 'register' && <label className="f" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontWeight: 400 }}><input type="checkbox" checked={accept} onChange={e => setAccept(e.target.checked)} style={{ width: 20, minHeight: 20, marginTop: 3 }} /><span>He leído y acepto la <a href="/privacidad" target="_blank" rel="noopener" style={{ color: 'var(--blue)' }}>política de privacidad</a>.</span></label>}
-          {mode === 'forgot' && <p className="note">Te enviaremos un enlace para crear una contraseña nueva. Vence en 30 minutos.</p>}
+          {mode === 'forgot' && <p className="note">Te enviaremos un enlace para crear una contraseña nueva. Vence en 30 minutos. Si no lo ves en un par de minutos, revisa la carpeta de spam o correo no deseado.</p>}
         </>}
         {err && <p className="err" role="alert">{err}</p>}
         {msg && <p role="status" style={{ color: '#4ADE9A', fontWeight: 600 }}>{msg}</p>}
