@@ -5,6 +5,7 @@ import { users } from '@/db/schema';
 import { finishGoogle, MFA_COOKIE, readState, STATE_COOKIE } from '@/lib/auth/google';
 import { createToken } from '@/lib/auth/tokens';
 import { createSession, setSessionCookie } from '@/lib/auth/session';
+import { appUrl } from '@/lib/env';
 
 export const dynamic = 'force-dynamic';
 const prod = process.env.NODE_ENV === 'production';
@@ -20,7 +21,7 @@ const hop = (to: string) => new NextResponse(`<!doctype html><meta charset="utf-
 export async function GET(req: Request) {
   const u = new URL(req.url), st = readState(cookieOf(req, STATE_COOKIE));
   const back = st?.aud === 'staff' ? '/admin/ingresar' : '/ingresar';
-  const bail = (code: string) => { const r = NextResponse.redirect(new URL(`${back}?error=${code}`, req.url), 303); r.cookies.set(STATE_COOKIE, '', { path: '/', maxAge: 0 }); return r; };
+  const bail = (code: string) => { const r = NextResponse.redirect(new URL(`${back}?error=${code}`, appUrl()), 303); r.cookies.set(STATE_COOKIE, '', { path: '/', maxAge: 0 }); return r; };
   if (u.searchParams.get('error')) return bail('google_cancelled');
   if (!st) return bail(cookieOf(req, STATE_COOKIE) ? 'google_state_firma' : 'google_state_sincookie');
   if (u.searchParams.get('state') !== st.state) return bail('google_state_distinto');
@@ -50,7 +51,7 @@ export async function GET(req: Request) {
     return res;
   }
   const token = await createSession(user.id, st.aud, req);
-  const res = st.aud === 'staff' ? hop('/admin') : NextResponse.redirect(new URL(st.next || '/mi-cuenta', req.url), 303);
+  const res = st.aud === 'staff' ? hop('/admin') : NextResponse.redirect(new URL(st.next || '/mi-cuenta', appUrl()), 303);
   setSessionCookie(res, st.aud, token);
   res.cookies.set(STATE_COOKIE, '', { path: '/', maxAge: 0 });
   return res;
