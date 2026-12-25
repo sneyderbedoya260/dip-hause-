@@ -144,7 +144,7 @@ let got429 = false;
 const victim = `nadie${Date.now()}@example.com`;
 for (let i = 0; i < 10 && !got429; i++) got429 = (await json('/api/v1/auth/customer/login', { email: victim, password: 'incorrecta-123' }, 'POST', false)).status === 429;
 ok(got429, 'Límite de intentos de login (compartido en Postgres)');
-const g = await req('/api/v1/auth/google?next=/mi-cuenta', {}, false);
+const g = await req('/api/v1/auth/google?next=/mi-cuenta', { headers: { 'x-forwarded-host': new URL(ORIGIN).host } }, false);
 const loc = g.headers.get('location') ?? '';
 ok(g.status === 303 && (loc.startsWith('https://accounts.google.com/o/oauth2/v2/auth') ? /code_challenge_method=S256/.test(loc) && /state=/.test(loc) && /nonce=/.test(loc) : loc.includes('error=google_off')), loc.startsWith('https://accounts.google.com') ? 'Google: redirige con PKCE, state y nonce' : 'Google: sin credenciales responde «no configurado»');
 const cb = await req('/api/v1/auth/google/callback?code=x&state=falso', {}, false);
