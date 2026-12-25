@@ -18,6 +18,6 @@ export async function GET(req: Request) {
   const { url, cookie } = startGoogle(aud, safeNext(u.searchParams.get('next')));
   const res = NextResponse.redirect(url, 303);
   // Lax (no Strict): la cookie debe volver cuando Google redirige de regreso a /callback
-  res.cookies.set(STATE_COOKIE, cookie, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 600 });
+  res.cookies.set(STATE_COOKIE, cookie, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 1800 });
   return res;
 }

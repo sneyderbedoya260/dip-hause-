@@ -19,7 +19,7 @@ const sign = (s: string) => createHmac('sha256', key()).update('google-state:' +
 export type GoogleState = { state: string; verifier: string; nonce: string; next: string; aud: 'customer' | 'staff'; exp: number };
 /** Crea la URL de Google y el valor (firmado) de la cookie que guarda state/verifier/nonce mientras el usuario está en Google. */
 export function startGoogle(aud: 'customer' | 'staff', next: string) {
-  const st: GoogleState = { state: b64(randomBytes(24)), verifier: b64(randomBytes(48)), nonce: b64(randomBytes(24)), next, aud, exp: Date.now() + 10 * 60e3 };
+  const st: GoogleState = { state: b64(randomBytes(24)), verifier: b64(randomBytes(48)), nonce: b64(randomBytes(24)), next, aud, exp: Date.now() + 30 * 60e3 };
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   url.search = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!, redirect_uri: redirectUri(), response_type: 'code', scope: 'openid email profile',
